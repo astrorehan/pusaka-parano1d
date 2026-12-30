@@ -1,0 +1,39 @@
+# Local dependencies and output
+/node_modules/
+/dist/
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+/coverage/
+*.log
+*.tsbuildinfo
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Private application data and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.keystore
+*.db
+*.sqlite*
+*.mdbx
+*.pusaka
+**/secrets/
+**/wallet-data/
+**/backups/
+**/receipts/
+**/node-data/
+
+# Local work and registration files
+/notes/
+/research/
+/plans/
+/registration/
