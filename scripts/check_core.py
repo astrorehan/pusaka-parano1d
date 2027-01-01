@@ -25,7 +25,7 @@ def linux_path(path):
 def build():
     command = [
         "cargo", "test", "--locked", "--lib", "-p", "pusaka-engine",
-        "--no-run", "--message-format=json-render-diagnostics",
+        "--features", "mainnet,vault", "--no-run", "--message-format=json-render-diagnostics",
     ]
     env = os.environ.copy()
     if os.name == "nt":

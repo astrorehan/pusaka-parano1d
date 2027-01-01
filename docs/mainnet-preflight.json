@@ -1,0 +1,24 @@
+{
+  "checked_utc": "2027-01-01T11:25:16+00:00",
+  "source": "two_local_core_profiles",
+  "genesis": "860e70453390bf815718e933aa4927167a13d098b0151391eefd722ee1add610",
+  "shared_height_at_start": "447270",
+  "shared_block_hash": "1ef17e8f2d2addd49bb553000ae64a0a4b0fcde4e40780f46327eaefe401c7f6",
+  "abi_version": 3,
+  "distinct_wallets": true,
+  "openings_checked": 2,
+  "family_read_back": true,
+  "budget": {
+    "assumptions": "Two 0.2 NOID deposits. One input and change per funding payment. Five one-output calls and one collection.",
+    "deposits_micronoid": "400000",
+    "estimated_fees_micronoid": "56000",
+    "estimated_wallet_needed_micronoid": "418000",
+    "exchange_costs_included": false,
+    "height": "447270",
+    "sent": false,
+    "source": "mainnet_estimate",
+    "within_pilot_cap": true
+  },
+  "submitted_by_check": 0,
+  "funded_lifecycle_verified": false
+}

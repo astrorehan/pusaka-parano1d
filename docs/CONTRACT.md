@@ -2,7 +2,7 @@
 
 Pusaka compiles one [ABI 3 opening](https://docs.parano1d.org/contracts/core) per beneficiary. The reference implementation is [contract.rs](../src-tauri/engine/src/contract.rs). A public opening commits to 16 integer instructions, two persistent counters, the spending policy and the four branch addresses. The canonical encoding is 699 bytes.
 
-**Scope.** This contract rehearses a transfer after a block deadline. The software has no death oracle. Inactivity proves neither death nor legal entitlement. Use disposable identities and simulated deposits only.
+**Scope.** This contract restricts a transfer after a block deadline. The software has no death oracle. Inactivity proves neither death nor legal entitlement. The reader uses simulated deposits. The [mainnet pilot](MAINNET.md) accepts a separate low-value case with addresses checked through Core.
 
 ## Roles
 
@@ -13,7 +13,7 @@ Pusaka compiles one [ABI 3 opening](https://docs.parano1d.org/contracts/core) pe
 | Recipient address | Receives its own public terms | Receives the required payout output |
 | Recovery contact | Holds a wallet recovery share | Has no contract role from holding that card |
 
-The schedule fixes the deadline in the opening. The action address is distinct from both personal addresses. In the proposed shared-key arrangement either holder can cancel. This also lets an uncooperative holder cancel without the owner's consent. The application never distributes real keys. The example generator discards the private material for practice recipients and action addresses. Never fund those commitments.
+The schedule fixes the deadline in the opening. The action address is distinct from both personal addresses. Anyone with its key can cancel before maturity. In the two-wallet pilot the family wallet holds that key. The owner cannot independently veto a request after handover. The mainnet client never distributes keys. The example generator discards the private material for practice recipients and action addresses. Never fund those commitments.
 
 ## Amounts
 

@@ -1,4 +1,4 @@
-"""Build a portable practice reader archive with its instructions and notices."""
+"""Build one isolated CLI archive with its instructions and notices."""
 import argparse
 import hashlib
 import json
@@ -46,6 +46,7 @@ def notices(metadata):
 
 def main():
     arg = argparse.ArgumentParser(description=__doc__)
+    arg.add_argument("--kind", choices=["reader", "mainnet", "vault"], default="reader")
     arg.add_argument("--target", help="Cargo target triple. Defaults to the current host.")
     arg.add_argument("--output", type=Path, required=True, help="Directory for the archive and checksum")
     args = arg.parse_args()
@@ -53,27 +54,37 @@ def main():
     target = args.target or host
     if "windows" not in target and "linux" not in target:
         raise SystemExit("Only Windows and Linux readers have a packaging profile.")
-    command = ["cargo", "build", "--locked", "--release", "-p", "pusaka-engine", "--bin", "pusaka"]
+    name = "pusaka" if args.kind == "reader" else f"pusaka-{args.kind}"
+    feature = [] if args.kind == "reader" else ["--features", args.kind]
+    command = ["cargo", "build", "--locked", "--release", "-p", "pusaka-engine", "--bin", name, *feature]
     if args.target:
         command.extend(["--target", target])
     subprocess.run(command, cwd=TAURI, check=True)
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", target,
-    ], cwd=TAURI))
+        *feature,
+    ], cwd=TAURI / "engine"))
     windows = "windows" in target
-    executable = "pusaka.exe" if windows else "pusaka"
+    executable = name + (".exe" if windows else "")
     binary = Path(metadata["target_directory"]) / (args.target or "") / "release" / executable
-    if target == host:
+    if target == host and args.kind == "reader":
         result = json.loads(subprocess.check_output([binary, "demo"], timeout=60))
         if result["source"] != "simulation" or result["recipient_payout_micronoid"] != "39920000":
             raise SystemExit("Release smoke test failed.")
+    elif target == host:
+        usage = subprocess.check_output([binary, "--help"], timeout=30)
+        if name.encode() not in usage:
+            raise SystemExit("Unexpected CLI entry point.")
     docs = {f"docs/{file.name}": file for file in sorted((ROOT / "docs").glob("*.md"))}
+    docs["docs/mainnet-preflight.json"] = ROOT / "docs" / "mainnet-preflight.json"
     files = {executable: binary, "README.md": ROOT / "README.md", **docs}
+    if windows and args.kind == "mainnet":
+        files["scripts/pilot-core.ps1"] = ROOT / "scripts/pilot-core.ps1"
     for name in ("NOTICE", "LICENSE"):
         relative = f"third-party/parano1d/{name}"
         files[relative] = ROOT / relative
     version = next(p["version"] for p in metadata["packages"] if p["name"] == "pusaka-engine")
-    directory = f"pusaka-reader-{version}-{target}"
+    directory = f"pusaka-{args.kind}-{version}-{target}"
     args.output.mkdir(parents=True, exist_ok=True)
     archive = args.output / (directory + (".zip" if windows else ".tar.gz"))
     third_party = notices(metadata)
@@ -87,7 +98,23 @@ The printable PDF contains the entire set. No account or server is required.
 See docs/READER.md and docs/SECURITY.md before sharing any files.
 Source and build scripts are at https://github.com/astrorehan/pusaka-parano1d
 """
-    extras = {"START.txt": start.encode(), "third-party/reader-licenses.txt": third_party}
+    if args.kind == "mainnet":
+        start = f"""Pusaka {version} | MAINNET pilot for {target}
+
+Read docs/MAINNET.md and docs/SECURITY.md before using this program.
+Start with ./{executable} health and a separate Core wallet.
+The --submit option can spend real NOID. Never fund a practice address.
+This build is unsigned and has no independent security audit.
+"""
+    elif args.kind == "vault":
+        start = f"""Pusaka {version} | OFFLINE vault pilot for {target}
+
+Read docs/VAULT.md and docs/SECURITY.md before using this program.
+Use a trusted, disconnected computer and a dedicated pilot wallet.
+Do not use the vault as your only backup. Never share a complete kit.
+This build is unsigned and has no independent security audit.
+"""
+    extras = {"START.txt": start.encode(), f"third-party/{args.kind}-licenses.txt": third_party}
     if windows:
         with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as output:
             for relative, source in files.items():

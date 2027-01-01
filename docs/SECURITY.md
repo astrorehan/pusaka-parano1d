@@ -1,6 +1,6 @@
 # Threat model
 
-Pusaka is a local rehearsal tool for disposable identities. It has no production key import, broadcast, automatic renewal or custody service. Do not use it to protect real assets. Do not send funds to any address it generates.
+The reader and desktop host use disposable identities. Never fund their addresses. The optional [mainnet CLI](MAINNET.md) can request real transactions. The [offline vault](VAULT.md) can read and restore pilot wallet files. Neither pilot has an independent security audit. Use dedicated low-value wallets. Do not use Pusaka as a custody service or as your sole backup.
 
 ## What the reader protects
 
@@ -17,12 +17,13 @@ Pusaka uses [RustCrypto AES-256-GCM](https://docs.rs/aes-gcm/) with a fresh rand
 | Artifact | Content |
 | --- | --- |
 | Recovery QR | `PUSAKA1.<kit-id>.<wallet-envelope>.<SLIP-39 words>` |
+| Offline Core QR | `PUSAKA-CORE1.<kit-id>.<wallet-envelope>.<SLIP-39 words>` |
 | Encrypted record | `PUSAKA-RECORD1.<kit-id>.<record-envelope>` |
 | Public family QR | `PUSAKA-FAMILY1.<encoded-packet>` |
 
 The kit ID is 16 random bytes in lowercase hex. An envelope contains the 12-byte nonce followed by ciphertext and the 16-byte authentication tag. It uses unpadded URL-safe base64. The associated data is the ASCII prefix `pusaka/practice/v1/wallet/` or `pusaka/practice/v1/record/` followed by the full kit ID. The wallet plaintext is exactly 32 bytes. The record plaintext is UTF-8 JSON for one saved share. The family packet is unpadded URL-safe base64 of public JSON. It contains terms, counters and a supplied snapshot.
 
-The [SLIP-39 implementation](https://docs.rs/slip39-core/) is experimental. The independent verification script uses Python's reference implementation and a separate AES-GCM library. Interoperability is one test. It does not establish production security.
+The offline vault uses `pusaka/core/v1/wallet/` and the kit ID as authenticated data. It never exports a practice kit or a combined sheet. It requires an independently checked address at index 0. It cannot protect a compromised computer. The [SLIP-39 implementation](https://docs.rs/slip39-core/) is experimental. The independent practice verification script uses Python's reference implementation and a separate AES-GCM library. Interoperability is one test. It does not establish production security.
 
 ## Risks and controls
 
@@ -46,10 +47,16 @@ The application trusts the local operating system. On Unix it creates the export
 
 ## Network boundary
 
-Only explicit node requests contact an HTTP listener. The desktop host uses the loopback address and a fixed port. The CLI accepts an unprivileged loopback port. The client disables redirects and proxies. It sends public openings, proposed call fields and receipts to the local listener. It never sends a seed, recovery image or contact share.
+Only explicit node requests contact an HTTP listener. The desktop host uses loopback and fixed ports. The CLI accepts an unprivileged loopback port. The client disables redirects and proxies. It sends public openings, proposed call fields and receipts to the local listener. It never sends a seed, recovery image or contact share.
 
-There is no feature to sign, fund or submit transactions in the application. The optional authorization test uses a disposable kit, synthetic inputs and the official Core prover in memory. The separate Linux test imports a public fixture into a new temporary profile in a loopback-only namespace. It never opens the user's existing wallet.
+Only the separate mainnet CLI asks Core to authorize transactions. The desktop API has no such method. A local process can call Core directly and bypass every Pusaka control. Use only a trusted machine and keep RPC private. An incorrect node can misreport chain state or wallet ownership. Separate profiles on one device share the same operating system risk.
+
+Every send requires an interactive quote, a second consistent quote and an exclusive intent file. Core checks the expected active sender for funding and the exact preview TXID for calls. Funding has no height or TXID lock. Concurrent use of another copy of the journal or another wallet application can cause a duplicate payment. Use one writer. Keep the complete case directory on private storage. A crash can leave an uncertain result. Never delete an unresolved intent to retry a payment.
+
+The local journal is editable. The status command reads saved history and checks the latest live instance. Use audit to verify all receipts with an independent synchronized node. Protect the original opening and compare addresses separately. Receipts establish historical events. They cannot establish identity, consent or an ongoing legal entitlement.
+
+The optional authorization test uses a disposable kit, synthetic inputs and the official Core prover in memory. The separate Linux test imports a public fixture into a temporary profile in a loopback-only namespace. It never opens the user's existing wallet.
 
 ## Before any real deployment
 
-Use a separate review for the recovery design, dependency versions, physical distribution of cards, action-key custody, dispute handling, consent, fee changes, notification delivery and loss of devices. Exercise funded calls, receipt verification, rollbacks and recovery on an authorized isolated network. Keep the practice restriction until those risks have a reviewed solution.
+Review the recovery design, dependency versions, physical distribution of cards, action-key custody, dispute handling, consent, fee changes, notification delivery and loss of devices. Verify funded calls, receipt handling, rollbacks and recovery before a public release. A review window does not give the owner an independent veto after handover.

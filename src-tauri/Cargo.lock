@@ -2774,6 +2774,7 @@ dependencies = [
  "noid_tx",
  "pdf-writer",
  "qrcode",
+ "rustix",
  "rxing",
  "serde",
  "serde_json",

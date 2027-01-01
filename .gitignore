@@ -31,6 +31,15 @@ Thumbs.db
 **/backups/
 **/receipts/
 **/node-data/
+**/mainnet-pilot/
+**/pilot-*/
+*.noid-proof
+**/pusaka-core-*.png
+**/.case.lock
+**/pilot.json
+**/????-intent.json
+**/????-sent.json
+**/????-proof.json
 **/__pycache__/
 **/.venv/
 **/cards.pdf

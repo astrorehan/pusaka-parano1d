@@ -1,7 +1,7 @@
 // The derivation below is adapted from Parano1d Core 2.1.0, keystore.rs.
 // Copyright (C) 2026 Paranoid Zero. Licensed under Apache-2.0.
-// Pusaka modifications: accept only a private in-memory practice seed,
-// produce addresses only, and expose neither the keystore nor a spend key.
+// Pusaka modifications: derive public addresses from an in-memory seed.
+// The practice and offline vault card formats have different domains.
 use crate::{Error, PublicAddress, Result};
 use noid_core::{Block128, TowerField};
 use noid_poseidon2b::{

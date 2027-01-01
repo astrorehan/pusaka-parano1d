@@ -156,6 +156,26 @@ export interface CheckedCall {
   txid: string
   transition: Transition
 }
+export type PilotRole = 'owner' | 'family'
+export interface PilotProfile {
+  health: Health
+  genesis: string
+  ready: boolean
+  reason: string | null
+  dispatchable_peers: number
+  tip_unix: Decimal
+}
+export interface PilotBudget {
+  source: 'mainnet_estimate'
+  height: Decimal
+  assumptions: string
+  deposits_micronoid: Decimal
+  estimated_wallet_needed_micronoid: Decimal
+  estimated_fees_micronoid: Decimal
+  within_pilot_cap: boolean
+  exchange_costs_included: false
+  sent: false
+}
 export interface Step { share: number; call: Call; expected?: Snapshot }
 export interface Scenario { plan: Plan; funded_height: Decimal; steps: Step[] }
 export interface PracticeShare { current: string; snapshot: Snapshot; family_png_base64: string }
@@ -192,6 +212,8 @@ export interface DrillSummary {
   events: AppliedCall[]
 }
 export type Request =
+  | { op: 'pilot_health'; role: PilotRole }
+  | { op: 'pilot_inspect'; role: PilotRole; share: SavedShare }
   | { op: 'family_card'; share: SavedShare }
   | { op: 'read_family'; image: string; recipient: Address; commitment?: Address; height: Decimal }
   | { op: 'replay'; scenario: Scenario }
@@ -209,6 +231,8 @@ export type Request =
   | { op: 'node_receipt'; record: PublicRecord; action: Action; receipt_hex: string }
 
 export interface Replies {
+  pilot_health: { profile: PilotProfile; budget: PilotBudget | null }
+  pilot_inspect: { inspection: Inspection; review: Review | null }
   practice: Practice
   family_card: { png_base64: string }
   read_family: FamilyCheck

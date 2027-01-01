@@ -83,5 +83,15 @@ mod tests {
         let error = invoke(json!({"op":"issue","unexpected":"do_not_echo"})).unwrap_err();
         assert_eq!(error["code"], "invalid_format");
         assert!(!error.to_string().contains("do_not_echo"));
+        for request in [
+            json!({"op":"pilot_health","role":"owner","port":9601}),
+            json!({"op":"pilot_health","role":"custom"}),
+            json!({"op":"pilot_inspect","role":"family","submit":true}),
+            json!({"op":"walletFundObject"}),
+            json!({"op":"walletCallObject"}),
+            json!({"op":"protect","key":"wallet.key"}),
+        ] {
+            assert_eq!(invoke(request).unwrap_err()["code"], "invalid_format");
+        }
     }
 }

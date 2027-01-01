@@ -10,6 +10,8 @@ Separate December experiments explored passkeys, QR recovery, SLIP-39, AES-GCM, 
 
 The new Rust workspace member turns the experiments into an integrated reader. It includes a parameterized ABI 3 program, allocation and replay logic, wallet and record encryption, printable recovery cards, family packets, a CLI, a Tauri bridge, a typed TypeScript client and automated tests. The new verification tools compare the reader with Core and independent implementations.
 
+The pilot adds separate mainnet and offline vault binaries. New work includes wallet role checks, fresh schedules, interactive transaction review, a case journal, receipt verification and recovery into an empty Core data directory. A two-node mainnet check validated public terms without funding. The isolated Core check also opened a wallet restored from disposable cards.
+
 Use the command below to inspect the difference from the initial shell.
 
 ```sh

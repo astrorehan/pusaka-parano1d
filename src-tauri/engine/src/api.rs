@@ -24,6 +24,22 @@ use zeroize::Zeroizing;
 pub const MAX_REQUEST_BYTES: usize = 46 * 1024 * 1024;
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PilotRole {
+    Owner,
+    Family,
+}
+
+impl PilotRole {
+    fn node(self) -> Result<Node> {
+        Node::local(match self {
+            Self::Owner => 19601,
+            Self::Family => 19611,
+        })
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
     Demo {},
@@ -82,6 +98,13 @@ enum Request {
         call: Call,
     },
     NodeHealth {},
+    PilotHealth {
+        role: PilotRole,
+    },
+    PilotInspect {
+        role: PilotRole,
+        share: SavedShare,
+    },
     NodeInspect {
         record: Record,
         expected: Option<Snapshot>,
@@ -210,6 +233,39 @@ pub fn execute(request: &str, port: u16) -> Result<Value> {
         Request::Review { share, height } => value(share.record.review(&share.snapshot, height)?),
         Request::Simulate { share, call } => value(share.record.simulate(&share.snapshot, call)?),
         Request::NodeHealth {} => value(Node::local(port)?.health()?),
+        Request::PilotHealth { role } => {
+            let profile = role.node()?.pilot_profile()?;
+            let budget = if profile.ready {
+                Some(profile.budget()?)
+            } else {
+                None
+            };
+            Ok(json!({"profile":profile, "budget":budget}))
+        }
+        Request::PilotInspect { role, share } => {
+            share.validate()?;
+            let node = role.node()?;
+            let profile = node.pilot_profile()?;
+            if let Some(reason) = profile.reason {
+                return Err(Error::Action(reason));
+            }
+            let inspection = node.inspect(&share.record, Some(&share.snapshot))?;
+            if profile.health.tip_hash != inspection.health.tip_hash
+                || profile.health.height != inspection.health.height
+            {
+                return Err(Error::TipChanged);
+            }
+            let review = if inspection.finding == crate::node::Finding::ExactMatch {
+                Some(
+                    share
+                        .record
+                        .review(&share.snapshot, inspection.health.height + 1)?,
+                )
+            } else {
+                None
+            };
+            Ok(json!({"inspection":inspection,"review":review}))
+        }
         Request::NodeInspect { record, expected } => {
             value(Node::local(port)?.inspect(&record, expected.as_ref())?)
         }

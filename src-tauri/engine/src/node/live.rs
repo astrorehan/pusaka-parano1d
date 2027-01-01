@@ -74,6 +74,10 @@ fn launch(binary: &Path, port: u16, byte: u8) -> Daemon {
         .write_all(hex::encode([byte; 32]).as_bytes())
         .unwrap();
     assert!(import.wait().unwrap().success());
+    start_profile(binary, port, home)
+}
+
+fn start_profile(binary: &Path, port: u16, home: TempDir) -> Daemon {
     let child = command(binary, home.path(), port).spawn().unwrap();
     let mut daemon = Daemon {
         child,
@@ -135,6 +139,53 @@ fn real_node() {
         assert_eq!(expected, actual);
     }
     println!("Recovered addresses match Core at indices 0, 1 and 20.");
+    #[cfg(feature = "mainnet")]
+    {
+        let pilot = super::mainnet::Mainnet::local(27100).unwrap();
+        let profile = pilot.profile().unwrap();
+        assert_eq!(profile.genesis, super::mainnet::GENESIS);
+        assert!(!profile.ready);
+        assert!(pilot.wallet().is_err());
+        println!("Unsynced Core profile cannot authorize pilot operations.");
+    }
+    #[cfg(feature = "vault")]
+    {
+        use crate::recovery::{vault, CARD_NAMES};
+        let scratch = tempfile::tempdir_in("/tmp").unwrap();
+        let home = tempfile::tempdir_in("/tmp").unwrap();
+        let folders = CARD_NAMES.map(|name| scratch.path().join(name));
+        // Only the fixed public vector imported above. Never open a host wallet.
+        let source = scratch.path().join("wallet.key");
+        std::fs::copy(owner._home.path().join("data/wallet.key"), &source).unwrap();
+        let id = vault::protect(&source, recovered.index_0, &folders).unwrap();
+        let selected =
+            [0, 1, 3].map(|i| folders[i].join(format!("pusaka-core-{}.png", CARD_NAMES[i])));
+        assert_eq!(
+            vault::recover(&selected, recovered.index_0, &home.path().join("data")).unwrap(),
+            id
+        );
+        let restored = start_profile(&binary, 27103, home);
+        for _ in 1..=20 {
+            let _: serde_json::Value = restored
+                .node
+                .0
+                .call("walletNextAddress", json!([]))
+                .unwrap();
+        }
+        for (index, expected) in [
+            (0, recovered.index_0),
+            (1, recovered.index_1),
+            (20, recovered.index_20),
+        ] {
+            let actual: PublicAddress = restored
+                .node
+                .0
+                .call("walletGetAddress", json!([index]))
+                .unwrap();
+            assert_eq!(actual, expected);
+        }
+        println!("Core opened the vault-restored fixture. Indices 0, 1 and 20 match.");
+    }
     let fixture = |n| wallet::derive(&Zeroizing::new([n; 32]), 0);
     let plan = Plan {
         owner: recovered.index_0,
@@ -221,7 +272,7 @@ fn real_node() {
                 heir.node.inspect(record, None).unwrap().finding,
                 Finding::Inactive
             );
-            // Only the disposable test harness writes to a watch list.
+            // Only disposable family profiles participate in this test.
             let watched: ObjectInfo = heir
                 .node
                 .0

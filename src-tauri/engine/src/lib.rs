@@ -1,4 +1,5 @@
-//! Local practice only. This library has no signing or transaction broadcast API.
+//! The reader and desktop API are practice and inspection tools. Only the
+//! separate mainnet build can request transactions from a local Core wallet.
 #![forbid(unsafe_code)]
 
 pub mod api;

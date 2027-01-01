@@ -65,6 +65,8 @@ To step through a rehearsal, call `replay` with a copy of the scenario and a pre
 | `simulate` | `share`, `call` | None | Local transition and synthetic next snapshot |
 | `replay` | `scenario` | None | Ordered outcomes, balances, payments and fees |
 | `node_health` | None | None | Local node profile and two fee estimates |
+| `pilot_health` | `role` | None | Mainnet profile and two-case budget. The budget is null while the profile is unavailable for transactions |
+| `pilot_inspect` | `role`, `share` | None | Mainnet inspection. A next-block review requires an exact live match |
 | `node_inspect` | `record` | `expected` snapshot | Opening check and active instances when available |
 | `node_preview` | `share`, `call` | None | Reviewed node preview and exact transaction ID |
 | `node_receipt` | `record`, `action`, `receipt_hex` | None | Historical verified transition and transaction ID |
@@ -85,7 +87,7 @@ A pending claim has a `request_height` and a `collect_from_height`. The earliest
 
 ## Node checks
 
-The client speaks [Core JSON-RPC](https://docs.parano1d.org/contracts/api) over HTTP at 127.0.0.1 port 9601. The CLI also accepts `--port` with `node` and `request`. Proxies and redirects are disabled. Only use a trusted local node. The client does not authenticate a malicious local listener.
+The general node commands use [Core JSON-RPC](https://docs.parano1d.org/contracts/api) over HTTP at 127.0.0.1 port 9601. The CLI also accepts `--port` with `node` and `request`. The two pilot operations use their own fixed ports. Proxies and redirects are disabled. Only use a trusted local node. The client does not authenticate a malicious local listener.
 
 ```powershell
 & $reader node
@@ -104,6 +106,8 @@ The bundled snapshots are synthetic. They cannot establish a deposit. For a live
 7. For `verifyObjectReceipt`, supply a Core contract receipt in hex, up to 1,110,624 decoded bytes. The node verifies it on its selected chain. Check the original opening and re-execute the stated action. The Core summary omits input slot and creation ID. A historical receipt alone cannot establish a current incarnation.
 
 ### Display evidence accurately
+
+The mainnet template can request `pusaka({ op: 'pilot_health', role: 'owner' })` and the corresponding `family` profile. These operations use fixed loopback ports 19601 and 19611. The host never passes the webview a Core wallet key, a case path or transaction approval. For a family QR, use `read_family` with the independently verified commitment. Pass its public share to `pilot_inspect`. Keep the review unavailable when the result is null. Readiness and a budget do not establish a deposit.
 
 | Source or finding | Safe interpretation |
 | --- | --- |

@@ -1,6 +1,20 @@
 # Verification report
 
-Checks ran on 1 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.0. The Windows and Linux checks used one physical computer. The Linux environment used WSL2. All keys and simulated deposits were disposable.
+Checks ran on 1 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.0. The Windows and Linux checks used one physical computer. The Linux environment used WSL2. Automated wallet tests used disposable material. The two dedicated mainnet wallets remained unfunded.
+
+## Mainnet pilot evidence
+
+The [sanitized report](mainnet-preflight.json) records a common mainnet tip at block 447270. The two Windows nodes used different Core profiles. Both had active ABI 3 runtimes. The owner prepared two distinct 200000 microNOID cases. The family node watched and read back both public openings. The estimated wallet debit was 418000 microNOID and estimated fees were 56000. The check submitted zero transactions.
+
+Run the [two-profile check](../scripts/check_mainnet.py) after the [setup steps](MAINNET.md). The script needs separate wallets, matching fresh tips, and family address indices 1 through 4. Omit `--watch` to skip writing public terms to the family node.
+
+```sh
+python scripts/check_mainnet.py src-tauri/target/release/pusaka-mainnet --watch
+```
+
+Seven loopback tests exercise funding, calls, cancellation, withdrawal, reserve closing, delayed inclusion, dropped replies, known rejections, journal locks, stale tips, reused slots, receipt reconciliation and report redaction. They use real ABI 3 pages and logical transaction IDs. The node replies, chain state and receipt proof decisions are synthetic. No test established a paid transaction on mainnet.
+
+Two vault tests check the Core file format, exclusive writes, role thresholds, format separation and restoration. The isolated Linux check also started an unmodified Core daemon with a wallet restored from the owner card and contacts 1 and 3. The restored addresses matched the public fixture at indices 0, 1 and 20.
 
 ## Evidence
 
@@ -9,7 +23,7 @@ Checks ran on 1 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.
 | Core transaction rules | Native builders and admission checks accepted valid calls and rejected early payouts, wrong recipients, excess fees and late cancellations | Synthetic slots and inclusion heights |
 | Independent rule model | Z3 checked both example programs. Each had four feasible branches. The acceptance rule and both next counters matched the decision table | Integer instruction model for the supplied schedules and recipients |
 | Wallet proofs | Core verified nine encoded authorizations. Two funding payments and seven calls covered the V3 and V4 test paths | Synthetic inputs. No mined block or confirmed payment |
-| Real Core RPC | Three disposable profiles. The owner matched three recovered addresses. Two family profiles checked original and updated terms after the owner node stopped | Zero peers and zero funded instances. Activation at 210537. Local tip at 0 |
+| Isolated Core RPC | Four disposable profiles. The owner and restored wallet matched three addresses. Two family profiles checked original and updated terms after the owner node stopped | Zero peers and zero funded instances. Activation at 210537. Local tip at 0 |
 | Recovery | All 16 subsets of four cards followed the required policy. Mixed kits, duplicate contacts and altered ciphertext failed | A complete old kit remains usable |
 | Independent formats | The Python reference recovered the wrapping key with every contact pair. AES-GCM authenticated both wallet and contract record | An interoperability check only |
 | QR images | The final decoder read 320 recovery images and 128 family images in a fixed comparison. Another 20 fresh kits passed the image stress run | Rendered PDF crops and transformed JPEGs. No physical paper or camera |
@@ -24,6 +38,7 @@ The example has six ordinary rehearsal events. The separate proof test uses two 
 ```sh
 npm ci
 npm run check
+cargo test --manifest-path src-tauri/Cargo.toml --workspace --all-features --locked
 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
 npm run desktop:build -- --ci
 ```
@@ -46,7 +61,7 @@ The [test](../src-tauri/engine/src/recovery/authorization.rs) creates a fresh wa
 - V3 checks a funding payment, check-in, request and cancellation.
 - V4 checks a funding payment, check-in, request, collection and reserve return.
 
-Only the test uses the prover. It writes no secret, intent or proof to disk. This check needs no node, H10 pack or real NOID. A successful proof cannot establish that the synthetic input ever existed on a chain.
+Only the test invokes the linked prover directly. It writes no secret, intent or proof to disk. This check needs no node, H10 pack or real NOID. A successful proof cannot establish that the synthetic input ever existed on a chain. The mainnet CLI delegates wallet authorization to Core.
 
 ## Check the PDF and integer program
 
@@ -77,6 +92,7 @@ On Windows, install the Linux Rust target. Use a WSL2 environment with the requi
 ```powershell
 rustup target add x86_64-unknown-linux-musl
 python scripts/check_core.py $archive --distribution Ubuntu
+python scripts/check_core.py $archive --system --distribution docker-desktop
 ```
 
 The harness creates temporary wallet profiles. It compares indices 0, 1 and 20. It checks original and successor openings with both the wire encoding and the editable Core program definition. The family profiles independently save and reload the public terms. A truncated opening and an inactive preview fail. The harness does not submit a transaction.
@@ -94,10 +110,12 @@ When the maintainer supplies a compatible, authenticated isolated fixture, verif
 5. Verify receipts on an independent node. Query current State again. Reconcile recipient balances, owner returns and actual funding and call fees.
 6. Test a changed tip, a missed successor, late actions and a partial failure. Retain sanitized evidence before describing any transaction as confirmed.
 
-## Package a standalone reader
+## Package a standalone reader or pilot
 
 ```sh
 python scripts/package_reader.py --output ../reader-release
+python scripts/package_reader.py --kind mainnet --output ../mainnet-release
+python scripts/package_reader.py --kind vault --output ../vault-release
 ```
 
 The packaging script builds the locked binary, includes the guides and third-party notices and writes an adjacent SHA-256 file. Use a new output location for each build. For cross-compilation, supply `--target x86_64-unknown-linux-musl` and set the appropriate Cargo linker. Archives contain no kit or node data. They are unsigned.

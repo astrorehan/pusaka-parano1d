@@ -32,3 +32,25 @@ test('requires the desktop host and keeps a typed operation inside one JSON requ
   const result = await pusaka({ op: 'node_health' })
   assert.equal(result.source, 'local_node')
 })
+
+test('uses fixed mainnet roles and keeps a fee estimate distinct from a payment', async t => {
+  t.after(() => { delete globalThis.isTauri; delete globalThis.window })
+  globalThis.isTauri = true
+  globalThis.window = { __TAURI_INTERNALS__: {
+    invoke: async (command, args) => {
+      assert.equal(command, 'pusaka')
+      const request = JSON.parse(args.request)
+      assert.deepEqual(Object.keys(request).sort(), ['op', 'role'])
+      assert.equal(request.op, 'pilot_health')
+      const ready = request.role === 'owner'
+      return {
+        profile: { ready },
+        budget: ready ? { sent: false, estimated_fees_micronoid: '56000' } : null,
+      }
+    },
+  } }
+  const current = await pusaka({ op: 'pilot_health', role: 'owner' })
+  assert.equal(current.budget.sent, false)
+  assert.equal(formatNoid(current.budget.estimated_fees_micronoid), '0.056')
+  assert.equal((await pusaka({ op: 'pilot_health', role: 'family' })).budget, null)
+})

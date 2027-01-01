@@ -2,6 +2,10 @@
 //! opening, a past receipt, a preview and a spendable instance are different.
 #[cfg(all(test, target_os = "linux"))]
 mod live;
+#[cfg(feature = "mainnet")]
+pub mod mainnet;
+mod profile;
+pub use profile::Profile;
 mod rpc;
 mod types;
 
@@ -304,14 +308,11 @@ impl Node {
         if call.fee_micronoid < minimum {
             return Err(Error::Action("Refresh the fee estimate."));
         }
-        let payout =
-            second.map(|p| json!({"address":p.address,"amount_micronoid":p.amount_micronoid}));
         let recovery = call.height >= saved.record.terms.schedule.handover_height;
-        let preview: Preview = self.0.call("previewObjectCall",json!([{
-            "opening_hex":saved.record.opening_hex,"slot_index":saved.snapshot.slot_index,
-            "creation_id":saved.snapshot.creation_id,"terminal":terminal,"payout":payout,
-            "fee_micronoid":call.fee_micronoid,"expected_call_height":call.height,"expected_recovery":recovery
-        }]))?;
+        let preview: Preview = self.0.call(
+            "previewObjectCall",
+            json!([call_request(saved, &transition)]),
+        )?;
         if preview.call_height != call.height || preview.recovery != recovery {
             return Err(Error::Node(
                 "The preview changed the deadline branch or height.",
@@ -380,6 +381,21 @@ impl Node {
             transition,
         })
     }
+}
+
+fn call_request(saved: &SavedShare, transition: &Transition) -> serde_json::Value {
+    let call = transition.call;
+    let terminal = transition.successor.is_none();
+    let payout = transition
+        .payout
+        .filter(|_| !terminal)
+        .map(|p| json!({"address":p.address,"amount_micronoid":p.amount_micronoid}));
+    json!({
+        "opening_hex":saved.record.opening_hex,"slot_index":saved.snapshot.slot_index,
+        "creation_id":saved.snapshot.creation_id,"terminal":terminal,"payout":payout,
+        "fee_micronoid":call.fee_micronoid,"expected_call_height":call.height,
+        "expected_recovery":call.height >= saved.record.terms.schedule.handover_height
+    })
 }
 
 fn check_call(details: CallDetails, local: &Transition) -> Result<String> {

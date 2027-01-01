@@ -34,6 +34,12 @@ pub enum Error {
     Node(&'static str),
     #[error("The chain tip changed. Repeat the check.")]
     TipChanged,
+    #[cfg(feature = "mainnet")]
+    #[error("Submission status is unknown. Keep the journal. Check the Core wallet and receipts before any further action.")]
+    Uncertain,
+    #[cfg(feature = "mainnet")]
+    #[error("Core stopped before authorization. Refresh the wallet, block height and quote.")]
+    BeforeAuthorization,
     #[error("The data is too large or uses an unsupported format.")]
     Format,
     #[error("Could not read or write the file. Use a new folder for exports.")]
@@ -56,6 +62,10 @@ impl Error {
             Self::Offline => "node_unavailable",
             Self::Node(_) => "node_error",
             Self::TipChanged => "tip_changed",
+            #[cfg(feature = "mainnet")]
+            Self::Uncertain => "submission_unknown",
+            #[cfg(feature = "mainnet")]
+            Self::BeforeAuthorization => "review_expired",
             Self::Format => "invalid_format",
             Self::File => "file_error",
         }

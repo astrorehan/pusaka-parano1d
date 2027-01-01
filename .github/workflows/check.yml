@@ -22,5 +22,6 @@ jobs:
       - run: rustup component add rustfmt clippy
       - run: npm ci
       - run: npm run check
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked -p pusaka-engine --features mainnet,vault
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --workspace --all-targets --features pusaka-engine/mainnet,pusaka-engine/vault -- -D warnings
       - run: npm run desktop:build -- --debug --ci

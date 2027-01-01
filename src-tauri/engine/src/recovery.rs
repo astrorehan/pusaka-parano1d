@@ -1,4 +1,4 @@
-//! Practice wallets only. A card contains one SLIP-39 share of a random
+//! The public reader accepts practice wallets only. A card contains one SLIP-39 share of a random
 //! wrapping key and a copy of the encrypted wallet. Mutable contract records
 //! are authenticated separately, so an update never requires new paper.
 use crate::{
@@ -17,7 +17,19 @@ use zeroize::Zeroizing;
 #[cfg(all(test, feature = "proof-check"))]
 mod authorization;
 
-const WALLET_AAD: &[u8] = b"pusaka/practice/v1/wallet/";
+#[cfg(feature = "vault")]
+pub mod vault;
+
+struct Domain {
+    prefix: &'static str,
+    wallet_aad: &'static [u8],
+}
+
+const PRACTICE: Domain = Domain {
+    prefix: "PUSAKA1",
+    wallet_aad: b"pusaka/practice/v1/wallet/",
+};
+
 pub(crate) const RECORD_AAD: &[u8] = b"pusaka/practice/v1/record/";
 const EXPONENT: u8 = 1;
 const MAX_CARD: usize = 640;
@@ -77,11 +89,19 @@ impl Kit {
     }
 
     fn wrap(seed: Secret) -> Result<Self> {
+        Self::wrap_in(seed, &PRACTICE)
+    }
+
+    fn wrap_in(seed: Secret, domain: &Domain) -> Result<Self> {
         let key = wallet::random_secret()?;
         let mut id = [0_u8; 16];
         getrandom::fill(&mut id).map_err(|_| Error::Entropy)?;
         let id = hex::encode(id);
-        let encrypted = encrypt(&key, &[WALLET_AAD, id.as_bytes()].concat(), seed.as_ref())?;
+        let encrypted = encrypt(
+            &key,
+            &[domain.wallet_aad, id.as_bytes()].concat(),
+            seed.as_ref(),
+        )?;
         let secret = EncryptedSecret::encrypt(key.as_ref(), b"", true, EXPONENT, &mut OsRandom)
             .map_err(|_| Error::Entropy)?;
         let groups = secret
@@ -96,7 +116,11 @@ impl Kit {
             .flatten()
             .map(|share| {
                 let words = Zeroizing::new(share.to_mnemonic());
-                Zeroizing::new(format!("PUSAKA1.{id}.{encrypted}.{}", words.as_str()))
+                Zeroizing::new(format!(
+                    "{}.{id}.{encrypted}.{}",
+                    domain.prefix,
+                    words.as_str()
+                ))
             })
             .collect();
         Ok(Self {
@@ -148,6 +172,10 @@ impl Unlocked {
 /// Check the fixed policy, size and work factor before any key derivation.
 /// Duplicate scans cannot count twice. A fourth distinct card must agree.
 pub fn restore(cards: &[Zeroizing<String>]) -> Result<Unlocked> {
+    restore_in(cards, &PRACTICE)
+}
+
+fn restore_in(cards: &[Zeroizing<String>], domain: &Domain) -> Result<Unlocked> {
     if cards.len() > 4 {
         return Err(Error::Card);
     }
@@ -158,7 +186,7 @@ pub fn restore(cards: &[Zeroizing<String>]) -> Result<Unlocked> {
             return Err(Error::Card);
         }
         let mut pieces = card.split('.');
-        let (Some("PUSAKA1"), Some(id), Some(envelope), Some(words), None) = (
+        let (Some(prefix), Some(id), Some(envelope), Some(words), None) = (
             pieces.next(),
             pieces.next(),
             pieces.next(),
@@ -167,7 +195,8 @@ pub fn restore(cards: &[Zeroizing<String>]) -> Result<Unlocked> {
         ) else {
             return Err(Error::Card);
         };
-        if id.len() != 32
+        if prefix != domain.prefix
+            || id.len() != 32
             || !id
                 .bytes()
                 .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
@@ -219,9 +248,13 @@ pub fn restore(cards: &[Zeroizing<String>]) -> Result<Unlocked> {
         // Authenticate the same wallet rather than comparing secret bytes.
         let mut alternate = Zeroizing::new([0; 32]);
         alternate.copy_from_slice(&other.decrypt(b""));
-        decrypt(&alternate, &[WALLET_AAD, id.as_bytes()].concat(), envelope)?;
+        decrypt(
+            &alternate,
+            &[domain.wallet_aad, id.as_bytes()].concat(),
+            envelope,
+        )?;
     }
-    let clear = decrypt(&key, &[WALLET_AAD, id.as_bytes()].concat(), envelope)?;
+    let clear = decrypt(&key, &[domain.wallet_aad, id.as_bytes()].concat(), envelope)?;
     if clear.len() != 32 {
         return Err(Error::Authentication);
     }

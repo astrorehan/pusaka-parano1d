@@ -1,8 +1,16 @@
 # Pusaka for Parano1d
 
-Pusaka lets a family practice two different tasks. Recover a disposable wallet after losing a device. Then check whether each family member still has the right contract file.
+Pusaka helps a family recover a Parano1d wallet and check who can act on an inheritance contract. Each recipient has a separate deposit, review period and fixed payout address.
 
-**Practice only. Never enter a personal wallet secret or send funds to a practice address.** The reader creates new disposable wallets. It cannot sign or broadcast a transaction.
+**Start with the practice reader. Never send funds to a practice address.** The reader and desktop API cannot request a transaction. The two optional pilot binaries have different permissions.
+
+| Program | Purpose | Guide |
+| --- | --- | --- |
+| `pusaka` | Run the offline exercise with disposable wallets | [Practice reader](docs/READER.md) |
+| `pusaka-mainnet` | Review a deposit, check in, request, cancel, collect, close and verify receipts through local Core | [Mainnet pilot](docs/MAINNET.md) |
+| `pusaka-vault` | Make and verify separate recovery cards for an offline pilot wallet | [Offline vault](docs/VAULT.md) |
+
+The [mainnet check](docs/mainnet-preflight.json) used two synchronized Core wallets on one computer. Both nodes agreed on the chain tip. Core accepted two public openings and the family node retained them. The funded transaction paths have passed simulated tests. **No mainnet deposit or payout has been confirmed.** The pilot is unaudited. Keep personal savings out of it.
 
 ## Try it in one command
 
@@ -37,7 +45,7 @@ cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p pusaka-en
 
 The folder includes an A4 sheet, separate QR images, public family records and encrypted updates. **The complete folder can recover the practice wallet.** Keep it private. Follow the [reader guide](docs/READER.md) to lose one contact, detect stale terms, replace the cards and review a claim without the owner's device.
 
-## What works
+## What the reader checks
 
 - Recover the same three Parano1d addresses with the owner card and any two of three contacts. Check an independent address list.
 - Split integer amounts into separate deposits. Review a late request, a cancellation, a payout and a partial update. Each share has its own action address.
@@ -71,6 +79,8 @@ Run one dev server at a time. Keep the Windows desktop executable with its adjac
 ## Technical guides
 
 - [Reader and recovery workflow](docs/READER.md)
+- [Mainnet setup, transaction review and receipt verification](docs/MAINNET.md)
+- [Offline Core wallet recovery](docs/VAULT.md)
 - [Contract rules, heights and amounts](docs/CONTRACT.md)
 - [Desktop and JSON request reference](docs/INTEGRATION.md)
 - [Threat model and limits](docs/SECURITY.md)

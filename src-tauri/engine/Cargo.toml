@@ -4,13 +4,26 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 description = "Local recovery and inheritance rehearsals for Parano1d"
+default-run = "pusaka"
 
 [features]
 proof-check = ["dep:noid_gkr"]
+mainnet = []
+vault = ["dep:rustix"]
 
 [[bin]]
 name = "pusaka"
 path = "src/main.rs"
+
+[[bin]]
+name = "pusaka-mainnet"
+path = "src/bin/pusaka-mainnet.rs"
+required-features = ["mainnet"]
+
+[[bin]]
+name = "pusaka-vault"
+path = "src/bin/pusaka-vault.rs"
+required-features = ["vault"]
 
 [dependencies]
 aes-gcm = { version = "0.11", features = ["zeroize"] }
@@ -32,6 +45,9 @@ slip39-core = "0.1.5"
 thiserror = "2"
 ureq = { version = "3.6", default-features = false }
 zeroize = { version = "1.8", features = ["derive"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"], optional = true }
 
 [dev-dependencies]
 tempfile = "3"
