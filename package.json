@@ -7,16 +7,18 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "pusaka": "cargo run --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine --",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs",
     "desktop": "tauri dev",
     "desktop:build": "tauri build --no-bundle",
-    "check": "npm run build && npm test && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo test --locked --manifest-path src-tauri/Cargo.toml"
+    "check": "npm run build && npm test && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo test --workspace --locked --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "6.0.2",
     "@fontsource-variable/geist": "6.0.1",
+    "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

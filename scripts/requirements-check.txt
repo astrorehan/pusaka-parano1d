@@ -1,0 +1,6 @@
+cryptography==48.0.0
+Pillow==12.2.0
+pypdfium2==5.9.0
+shamir-mnemonic==0.3.0
+zxing-cpp==3.2.3
+z3-solver==5.5.0.0

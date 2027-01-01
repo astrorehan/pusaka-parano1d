@@ -1,0 +1,107 @@
+# Verification report
+
+Checks ran on 1 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.0. The Windows and Linux checks used one physical computer. The Linux environment used WSL2. All keys and simulated deposits were disposable.
+
+## Evidence
+
+| Check | Observed result | Limit |
+| --- | --- | --- |
+| Core transaction rules | Native builders and admission checks accepted valid calls and rejected early payouts, wrong recipients, excess fees and late cancellations | Synthetic slots and inclusion heights |
+| Independent rule model | Z3 checked both example programs. Each had four feasible branches. The acceptance rule and both next counters matched the decision table | Integer instruction model for the supplied schedules and recipients |
+| Wallet proofs | Core verified nine encoded authorizations. Two funding payments and seven calls covered the V3 and V4 test paths | Synthetic inputs. No mined block or confirmed payment |
+| Real Core RPC | Three disposable profiles. The owner matched three recovered addresses. Two family profiles checked original and updated terms after the owner node stopped | Zero peers and zero funded instances. Activation at 210537. Local tip at 0 |
+| Recovery | All 16 subsets of four cards followed the required policy. Mixed kits, duplicate contacts and altered ciphertext failed | A complete old kit remains usable |
+| Independent formats | The Python reference recovered the wrapping key with every contact pair. AES-GCM authenticated both wallet and contract record | An interoperability check only |
+| QR images | The final decoder read 320 recovery images and 128 family images in a fixed comparison. Another 20 fresh kits passed the image stress run | Rendered PDF crops and transformed JPEGs. No physical paper or camera |
+| Portability | Linux restored a Windows kit and rebuilt an identical family opening. Windows restored a Linux kit | Same machine, separate runtimes |
+| Active-chain client | HTTP fixtures exercised changing tips, pagination, reused slots, changed amounts, fee limits, previews and receipt results | Only fixtures exercised successful live-style previews and receipt replies |
+| Desktop | Tauri's mock host invoked the registered command. It returned a six-event result and redacted errors. The Windows release compiled | The visible desktop remains the original shell |
+
+The example has six ordinary rehearsal events. The separate proof test uses two independent cases with different handover heights. Its seven contract proofs include a check-in in both cases.
+
+## Run the normal checks
+
+```sh
+npm ci
+npm run check
+cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
+npm run desktop:build -- --ci
+```
+
+The Rust-only CLI tests run without Tauri's platform libraries.
+
+```sh
+cargo test --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine
+```
+
+## Run the optional authorization proof test
+
+```sh
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml -p pusaka-engine --features proof-check --lib -- --ignored --exact recovery::authorization::authorize_recovered_owner_and_independent_action_wallets --nocapture
+```
+
+The [test](../src-tauri/engine/src/recovery/authorization.rs) creates a fresh wallet. It discards the original kit after scanning three cards. It uses the recovered owner and independent action wallets to authorize synthetic transactions. It encodes and decodes Core's payment and object intents, then calls the official verifier.
+
+- V3 checks a funding payment, check-in, request and cancellation.
+- V4 checks a funding payment, check-in, request, collection and reserve return.
+
+Only the test uses the prover. It writes no secret, intent or proof to disk. This check needs no node, H10 pack or real NOID. A successful proof cannot establish that the synthetic input ever existed on a chain.
+
+## Check the PDF and integer program
+
+Use Python 3.11 or later in a virtual environment. On Windows, use the executable path ending in `.exe`.
+
+```sh
+python -m pip install -r scripts/requirements-check.txt
+python scripts/check_cards.py src-tauri/target/release/pusaka --stress 20
+python scripts/check_rules.py src-tauri/target/release/pusaka
+```
+
+The [card check](../scripts/check_cards.py) renders the A4 PDF with PDFium. It crops, rotates, blurs and compresses the images. ZXing-C++ checks the result against the original PNG payloads. The Python SLIP-39 implementation reconstructs the key. A fresh CLI process reads the simulated photos. Stress mode adds 20 recovery and eight family image checks per kit.
+
+The [rule check](../scripts/check_rules.py) reads the exact exported Core instruction list. Use `--record path/to/public.json` to check one record. The model uses bounded nonnegative integers, zeroed scratch registers, checked addition and the ABI predicates used by this program. It permits either Boolean value of the incoming pending flag. It assumes that a terminal transaction has no second output.
+
+The solver checks feasibility before equivalence. For a fixed program, it checks all allowed input thresholds, heights, retained amounts, destination words and Boolean flags. It fails on a counterexample, infeasible branch, unsupported opcode or inconclusive result. It does not model the cryptographic implementation, wallet custody, chain consensus, fees outside the program or legal inheritance rights.
+
+## Run against the official Core binary
+
+Download the Linux x86-64 Core archive from the [official v2.1.0 release](https://github.com/ignotusnemo/parano1d/releases/tag/v2.1.0). The [test launcher](../scripts/check_core.py) checks SHA-256 `f7c0ca22899e6a157fd61d0e140ba67b8c69c5a60d5bad19c6d2269adc6973fa`. It extracts only the daemon. The test requires Bash, iproute2 and unprivileged user and network namespaces. It refuses to run when another network interface is visible.
+
+```sh
+python scripts/check_core.py /path/to/parano1d-core-v2.1.0-linux-x86_64.tar.gz
+```
+
+On Windows, install the Linux Rust target. Use a WSL2 environment with the required tools and mounted drives. The optional `--distribution` flag selects a distribution. The optional `--system` flag selects the WSL system environment.
+
+```powershell
+rustup target add x86_64-unknown-linux-musl
+python scripts/check_core.py $archive --distribution Ubuntu
+```
+
+The harness creates temporary wallet profiles. It compares indices 0, 1 and 20. It checks original and successor openings with both the wire encoding and the editable Core program definition. The family profiles independently save and reload the public terms. A truncated opening and an inactive preview fail. The harness does not submit a transaction.
+
+## Funded-network acceptance criteria
+
+The [Core testing guide](https://docs.parano1d.org/developers/testing) requires the matching isolated runtime material. The [build guide](https://docs.parano1d.org/developers/build) distinguishes the test and mainnet packages. The public releases checked for this build did not identify a matching isolated H10 pack. The ordinary release uses a different schedule. Never substitute a mainnet pack or disable a check.
+
+When the maintainer supplies a compatible, authenticated isolated fixture, verify all of the following with disposable test wallets.
+
+1. Confirm the isolated profile, synchronization, active ABI, runtime availability and fee limits.
+2. Create fresh terms with controlled test addresses. Never fund generated example addresses. Confirm separate deposits and record their exact slots and creation IDs.
+3. Confirm one owner update. Verify that a stale copy cannot select its replacement. Leave the other share unchanged.
+4. Stop the owner node. Request both claims. Cancel one before maturity. Collect the second after the full delay and close its reserve.
+5. Verify receipts on an independent node. Query current State again. Reconcile recipient balances, owner returns and actual funding and call fees.
+6. Test a changed tip, a missed successor, late actions and a partial failure. Retain sanitized evidence before describing any transaction as confirmed.
+
+## Package a standalone reader
+
+```sh
+python scripts/package_reader.py --output ../reader-release
+```
+
+The packaging script builds the locked binary, includes the guides and third-party notices and writes an adjacent SHA-256 file. Use a new output location for each build. For cross-compilation, supply `--target x86_64-unknown-linux-musl` and set the appropriate Cargo linker. Archives contain no kit or node data. They are unsigned.
+
+## Dependency review
+
+The npm and RustSec checks reported zero known vulnerabilities on the test date. RustSec marked two indirect dependencies as unmaintained. [Chrono](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) comes through the QR decoder. [Bincode](https://rustsec.org/advisories/RUSTSEC-2025-0141.html) comes through the optional Core proof test. Review both before distribution beyond the practice release. Advisory checks do not constitute a security audit.

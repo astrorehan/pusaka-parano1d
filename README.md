@@ -1,37 +1,78 @@
 # Pusaka for Parano1d
 
-Pusaka is a desktop prototype for families to practice wallet recovery and inheritance.
+Pusaka lets a family practice two different tasks. Recover a disposable wallet after losing a device. Then check whether each family member still has the right contract file.
 
-This initial build opens the local interface and shows the build version. It does not accept private keys, talk to a node, or handle funds.
+**Practice only. Never enter a personal wallet secret or send funds to a practice address.** The reader creates new disposable wallets. It cannot sign or broadcast a transaction.
 
-## Run locally
+## Try it in one command
 
-Use Node.js 24, npm, a stable Rust toolchain with rustfmt and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. Windows requires WebView2 and a compatible native build toolchain.
+Install Rust with Cargo and a native linker. The tested toolchain is Rust 1.99.1. Run this command from the repository root.
+
+```sh
+cargo run --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine -- demo
+```
+
+The first build downloads the locked dependencies, including [Parano1d Core 2.1.0](https://github.com/ignotusnemo/parano1d/tree/848209d5db75137483cb41a94b310ad11463473f). The compiled reader runs offline. It needs no account, browser, node or Pusaka service for the exercise.
+
+A successful run returns `addresses_match`, then `stale_or_different_terms` for the old backup and `matches_snapshot` for the update. All six contract actions use the native ABI 3 implementation. The inclusion heights, deposits and fees in this exercise are simulated.
+
+| What happens to the 100 NOID practice deposit | NOID |
+| --- | ---: |
+| The owner cancels the first claim through its action key | 59.97 |
+| The second recipient collects after a full review period | 39.92 |
+| The remaining reserve returns to the owner | 0.05 |
+| Six contract calls pay fees | 0.06 |
+
+The example excludes funding fees. Either holder of a share's action key can cancel during review. The program restricts the destinations.
+
+## Run the exercise with files
+
+Build the CLI once and choose a new folder. On Windows, append `.exe` to the binary name.
+
+```sh
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine
+./src-tauri/target/release/pusaka issue ./practice
+./src-tauri/target/release/pusaka replay ./practice/scenario.json
+```
+
+The folder includes an A4 sheet, separate QR images, public family records and encrypted updates. **The complete folder can recover the practice wallet.** Keep it private. Follow the [reader guide](docs/READER.md) to lose one contact, detect stale terms, replace the cards and review a claim without the owner's device.
+
+## What works
+
+- Recover the same three Parano1d addresses with the owner card and any two of three contacts. Check an independent address list.
+- Split integer amounts into separate deposits. Review a late request, a cancellation, a payout and a partial update. Each share has its own action address.
+- Rebuild a public contract from a family QR. Confirm the intended recipient and an independently obtained commitment.
+- Check a local node, compare an exact slot and creation ID, request a preview or verify a historical receipt. A disconnected or inactive node cannot establish a spendable balance.
+
+The [verification report](docs/VERIFICATION.md) separates native execution, wallet proofs, real node checks and synthetic responses. The optional offline test generates and verifies Core authorization proofs for two funding payments and seven contract calls on synthetic inputs. No funded on-chain payment, cancellation or payout has been confirmed.
+
+## Desktop integration
+
+The desktop app currently shows the existing welcome screen. The Rust command and [typed client](src/pusaka.ts) are ready for the frontend template. Use the CLI for the complete exercise today.
+
+Install Node.js 24, npm, Rust with rustfmt and Clippy, and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows needs WebView2.
 
 ```sh
 npm ci
+npm run check
 npm run desktop
 ```
 
-The desktop command starts Vite on `127.0.0.1:1420` and opens the app. For frontend work alone, run `npm run dev` instead. These commands use the same port.
-
-## Check and build
-
 | Command | Result |
 | --- | --- |
-| `npm test` | Checks the frontend and desktop configuration |
-| `npm run build` | Type-checks the interface and writes local assets to `dist/` |
-| `npm run check` | Builds the frontend, runs tests and checks Rust formatting |
-| `npm run desktop:build` | Compiles a release executable without an installer |
-| `npm run desktop:build -- --debug` | Compiles a debug executable with the frontend included |
+| `npm run pusaka -- demo` | Runs the offline exercise |
+| `npm run dev` | Starts the React shell on 127.0.0.1 port 1420 |
+| `npm run desktop` | Opens Tauri and starts the same dev server |
+| `npm run check` | Checks TypeScript, builds the shell and runs the Node and Rust workspace tests |
+| `npm run desktop:build -- --ci` | Builds the desktop executable without an installer |
 
-Windows binaries are in `src-tauri/target/debug/` or `src-tauri/target/release/`. Keep any adjacent WebView2 loader DLL with the executable.
+Run one dev server at a time. Keep the Windows desktop executable with its adjacent WebView2 loader DLL.
 
-## Source
+## Technical guides
 
-- `src/` contains the React and TypeScript interface.
-- `src-tauri/` contains the Rust entry point and desktop configuration.
-- `public/` contains local artwork and font notices.
-- `tests/` contains the Node.js tests.
-
-The flower and landscape are existing Pusaka artwork by @astrorehan. The interface uses Fraunces and Geist under the SIL Open Font License. See [font notices](public/licenses/).
+- [Reader and recovery workflow](docs/READER.md)
+- [Contract rules, heights and amounts](docs/CONTRACT.md)
+- [Desktop and JSON request reference](docs/INTEGRATION.md)
+- [Threat model and limits](docs/SECURITY.md)
+- [Tests and reproducible Core checks](docs/VERIFICATION.md)
+- [Existing work, dependencies and attribution](docs/PRIOR-WORK.md)

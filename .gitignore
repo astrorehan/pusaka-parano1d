@@ -31,6 +31,12 @@ Thumbs.db
 **/backups/
 **/receipts/
 **/node-data/
+**/__pycache__/
+**/.venv/
+**/cards.pdf
+**/contact-[123].png
+**/owner.png
+**/family-[0-9]*.png
 
 # Local work and registration files
 /notes/

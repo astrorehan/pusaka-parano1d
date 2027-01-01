@@ -19,7 +19,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: rustup component add rustfmt
+      - run: rustup component add rustfmt clippy
       - run: npm ci
       - run: npm run check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --workspace --all-targets -- -D warnings
       - run: npm run desktop:build -- --debug --ci
