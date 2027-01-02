@@ -1,10 +1,16 @@
 # Verification report
 
-Checks ran on 1 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.0. The Windows and Linux checks used one physical computer. The Linux environment used WSL2. Automated wallet tests used disposable material. The two dedicated mainnet wallets remained unfunded.
+Checks ran on 1 and 2 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Core 2.1.0. The Windows and Linux checks used one physical computer. The Linux environment used WSL2. Automated wallet tests used disposable material. The live pilot used two separate Core profiles on that computer.
 
 ## Mainnet pilot evidence
 
-The [sanitized report](mainnet-preflight.json) records a common mainnet tip at block 447270. The two Windows nodes used different Core profiles. Both had active ABI 3 runtimes. The owner prepared two distinct 200000 microNOID cases. The family node watched and read back both public openings. The estimated wallet debit was 418000 microNOID and estimated fees were 56000. The check submitted zero transactions.
+The [preflight report](mainnet-preflight.json) records an earlier common tip. Both Windows profiles had active ABI 3 runtimes. The owner prepared two distinct 200000 microNOID cases. The family node watched and read back both public openings. This preflight estimated a wallet debit of 418000 microNOID and fees of 56000. It submitted zero transactions.
+
+The subsequent live test confirmed two separate deposits of 200000 microNOID each. On Windows, the desktop app checked a funded family QR with both profiles. Each found the same commitment, live slot, creation ID and amount. The profiles are on one host. They do not provide independent third-party attestation.
+
+The [public report](https://pusaka.space/proof/) lists only checked milestones. The funding debit was 0.418 NOID, including 0.018 NOID in fees. A funding record establishes the initial deposits only. It gives no live balance. During the pilot, some calls reached both mempools and missed the one block required by their successor. The pilot archived expired intents after the finality and input checks. A missed call does not count as a successful step.
+
+The operator can reproduce the summary with `python scripts/settlements.py BINARY CANCEL_FOLDER PAYOUT_FOLDER --funding-only`. The tool compares the two profiles and rejects duplicate deposits. It accepts only receipts with at least 18 confirmations. Omit `--funding-only` to require complete, closed journals. It checks conservation in integer microNOID. The site includes no case paths, addresses, transaction IDs, block heights or raw receipt data. These limits reduce linkability. Public amounts and event sequences can still give clues.
 
 Run the [two-profile check](../scripts/check_mainnet.py) after the [setup steps](MAINNET.md). The script needs separate wallets, matching fresh tips, and family address indices 1 through 4. Omit `--watch` to skip writing public terms to the family node.
 
@@ -12,7 +18,7 @@ Run the [two-profile check](../scripts/check_mainnet.py) after the [setup steps]
 python scripts/check_mainnet.py src-tauri/target/release/pusaka-mainnet --watch
 ```
 
-Seven loopback tests exercise funding, calls, cancellation, withdrawal, reserve closing, delayed inclusion, dropped replies, known rejections, journal locks, stale tips, reused slots, receipt reconciliation and report redaction. They use real ABI 3 pages and logical transaction IDs. The node replies, chain state and receipt proof decisions are synthetic. No test established a paid transaction on mainnet.
+Seven loopback tests exercise funding, calls, cancellation, withdrawal, reserve closing, delayed inclusion, dropped replies, known rejections, journal locks, stale tips, reused slots, receipt reconciliation and report redaction. They use real ABI 3 pages and logical transaction IDs. The node replies, chain state and receipt proof decisions in those tests are synthetic.
 
 Two vault tests check the Core file format, exclusive writes, role thresholds, format separation and restoration. The isolated Linux check also started an unmodified Core daemon with a wallet restored from the owner card and contacts 1 and 3. The restored addresses matched the public fixture at indices 0, 1 and 20.
 
@@ -28,8 +34,9 @@ Two vault tests check the Core file format, exclusive writes, role thresholds, f
 | Independent formats | The Python reference recovered the wrapping key with every contact pair. AES-GCM authenticated both wallet and contract record | An interoperability check only |
 | QR images | The final decoder read 320 recovery images and 128 family images in a fixed comparison. Another 20 fresh kits passed the image stress run | Rendered PDF crops and transformed JPEGs. No physical paper or camera |
 | Portability | Linux restored a Windows kit and rebuilt an identical family opening. Windows restored a Linux kit | Same machine, separate runtimes |
-| Active-chain client | HTTP fixtures exercised changing tips, pagination, reused slots, changed amounts, fee limits, previews and receipt results | Only fixtures exercised successful live-style previews and receipt replies |
-| Desktop | Tauri's mock host invoked the registered command. It returned a six-event result and redacted errors. The Windows release compiled | The visible desktop remains the original shell |
+| Active-chain client | HTTP fixtures exercised changing tips, pagination, reused slots, changed amounts, fee limits, previews and receipt results | Faults such as a fork are simulated |
+| Desktop | The Windows release restored a practice wallet. It read node health, fee estimates and a funded family card on both nodes | The desktop app cannot approve spending |
+| Browser | Headless Chromium completed recovery, an old record check, card replacement, recipient checks and both simulated claim paths at widths 390 and 1366 | Viewport tests on a single machine. No physical phone test |
 
 The example has six ordinary rehearsal events. The separate proof test uses two independent cases with different handover heights. Its seven contract proofs include a check-in in both cases.
 
@@ -49,6 +56,31 @@ The Rust-only CLI tests run without Tauri's platform libraries.
 cargo test --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine
 cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p pusaka-engine
 ```
+
+## Verify the web and desktop apps
+
+Use Node.js 24 with a Chromium installation for Playwright. The browser test uses the built files in memory. It blocks other origins and unexpected requests. It checks page width, storage, engine replies and the deployment content policy. The desktop test opens a fresh Windows WebView2 profile and removes that test profile on exit.
+
+```sh
+npm ci
+npm run build
+npm install --no-save --package-lock=false playwright-core@1.65.1
+npx playwright-core install chromium
+node scripts/check_site.mjs
+python scripts/test_release.py
+```
+
+On Windows, run `npm run desktop:build -- --ci` and `node scripts/check_desktop.mjs`. Add `--nodes` to inspect both running pilot nodes. Add `--card CASE_FOLDER` only when the private folder contains a confirmed original deposit and its exported `family-funded.png`. The check reads public terms from that case. It sends no transaction.
+
+To rebuild the browser module, install the tested Rust toolchain and the matching CLI. The build includes the generated module, JavaScript bindings and Rust notices so a normal web build needs no Rust installation.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+python scripts/build_web_engine.py --check
+```
+
+Use the same build host and compiler for byte comparisons. Omit `--check` to regenerate after a reviewed source change. Review the resulting files and rerun the browser test.
 
 ## Run the optional authorization proof test
 

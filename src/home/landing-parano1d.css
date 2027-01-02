@@ -1,0 +1,15 @@
+/* Small additions to the shared landing styles. */
+.home-facts {
+  list-style: none; margin: 18px 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px;
+  font-size: 13px; font-weight: 500; color: var(--text);
+}
+.home-facts li { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; }
+.home-facts li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+@media (min-width: 900px) { .home-facts { justify-content: flex-start; } }
+
+/* Two people instead of three. */
+@media (max-width: 767px) { .pf-heirs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) { .pf-heirs { gap: 34px; } }
+.hb-fact { display: grid; gap: 2px; }
+.sf-ui__ring .ring__unit { font-size: 13px; }

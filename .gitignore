@@ -1,6 +1,9 @@
 # Local dependencies and output
 /node_modules/
 /dist/
+.vercel/
+**/family-funded.png
+**/expired-*/
 /target/
 /src-tauri/target/
 /src-tauri/gen/

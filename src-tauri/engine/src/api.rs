@@ -6,16 +6,17 @@ use crate::{
     contract::Record,
     drill::{example_plan, Drill},
     family,
-    node::Node,
     plan::Plan,
     qr,
     recovery::{self, Kit, Unlocked, CARD_NAMES},
-    rehearsal::{Action, Call, Snapshot},
+    rehearsal::{Call, Snapshot},
     scenario::Scenario,
     wallet::Identity,
     wire::decimal,
     Error, PublicAddress, Result,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{node::Node, rehearsal::Action};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -23,6 +24,7 @@ use zeroize::Zeroizing;
 
 pub const MAX_REQUEST_BYTES: usize = 46 * 1024 * 1024;
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum PilotRole {
@@ -30,6 +32,7 @@ enum PilotRole {
     Family,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl PilotRole {
     fn node(self) -> Result<Node> {
         Node::local(match self {
@@ -97,22 +100,28 @@ enum Request {
         share: SavedShare,
         call: Call,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     NodeHealth {},
+    #[cfg(not(target_arch = "wasm32"))]
     PilotHealth {
         role: PilotRole,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     PilotInspect {
         role: PilotRole,
         share: SavedShare,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     NodeInspect {
         record: Record,
         expected: Option<Snapshot>,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     NodePreview {
         share: SavedShare,
         call: Call,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     NodeReceipt {
         record: Record,
         action: Action,
@@ -166,9 +175,11 @@ fn unlock(cards: Vec<String>) -> Result<Unlocked> {
     recovery::restore(&decoded)
 }
 
-/// The native host chooses the port. Only the four node operations can
-/// contact it. Never log the request or a successful card response.
+/// The browser excludes all node operations. The native host controls ports.
+/// Never log a request or a successful card response.
 pub fn execute(request: &str, port: u16) -> Result<Value> {
+    #[cfg(target_arch = "wasm32")]
+    let _ = port;
     if request.len() > MAX_REQUEST_BYTES {
         return Err(Error::Format);
     }
@@ -232,7 +243,9 @@ pub fn execute(request: &str, port: u16) -> Result<Value> {
         Request::Inspect { record, recipient } => inspect(&record, recipient),
         Request::Review { share, height } => value(share.record.review(&share.snapshot, height)?),
         Request::Simulate { share, call } => value(share.record.simulate(&share.snapshot, call)?),
+        #[cfg(not(target_arch = "wasm32"))]
         Request::NodeHealth {} => value(Node::local(port)?.health()?),
+        #[cfg(not(target_arch = "wasm32"))]
         Request::PilotHealth { role } => {
             let profile = role.node()?.pilot_profile()?;
             let budget = if profile.ready {
@@ -242,6 +255,7 @@ pub fn execute(request: &str, port: u16) -> Result<Value> {
             };
             Ok(json!({"profile":profile, "budget":budget}))
         }
+        #[cfg(not(target_arch = "wasm32"))]
         Request::PilotInspect { role, share } => {
             share.validate()?;
             let node = role.node()?;
@@ -266,10 +280,13 @@ pub fn execute(request: &str, port: u16) -> Result<Value> {
             };
             Ok(json!({"inspection":inspection,"review":review}))
         }
+        #[cfg(not(target_arch = "wasm32"))]
         Request::NodeInspect { record, expected } => {
             value(Node::local(port)?.inspect(&record, expected.as_ref())?)
         }
+        #[cfg(not(target_arch = "wasm32"))]
         Request::NodePreview { share, call } => value(Node::local(port)?.preview(&share, call)?),
+        #[cfg(not(target_arch = "wasm32"))]
         Request::NodeReceipt {
             record,
             action,

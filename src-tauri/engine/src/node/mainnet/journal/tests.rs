@@ -477,17 +477,31 @@ fn handle_expired_call_and_delayed_terminal_receipt() {
     });
     assert!(matches!(f.send(Request), Err(Error::Uncertain)));
     assert!(f.open().retire_expired(&f.node).is_err());
-    f.change(|s| s.height += 19);
+    let get_pending = || f.open().status(&f.node).unwrap()["pending"].clone();
+    assert_eq!(get_pending()["next_step"], "wait_for_inclusion");
+    assert_eq!(get_pending()["exact_call_height"], "400021");
+    assert_eq!(get_pending()["earliest_retirement_height"], "400039");
+    f.change(|s| s.height += 18);
+    assert_eq!(get_pending()["next_step"], "wait_for_finality");
+    assert_eq!(get_pending()["blocks_until_retirement_check"], "1");
+    assert!(f.open().retire_expired(&f.node).is_err());
+    f.change(|s| s.height += 1);
     for fault in ["pool", "indexed", "reused"] {
         f.fault(fault);
+        assert_ne!(get_pending()["next_step"], "check_retire_expired");
         assert!(f.open().retire_expired(&f.node).is_err());
     }
     f.fault("");
+    assert_eq!(get_pending()["next_step"], "check_retire_expired");
+    assert_eq!(get_pending()["blocks_until_retirement_check"], "0");
     f.open().retire_expired(&f.node).unwrap();
     f.step(Request);
     f.fault("late");
     f.send(Cancel).unwrap();
     f.fault("indexed");
+    assert_eq!(get_pending()["next_step"], "confirm");
+    assert!(get_pending()["earliest_retirement_height"].is_null());
+    assert!(f.open().retire_expired(&f.node).is_err());
     assert_eq!(
         f.open().status(&f.node).unwrap()["pending"]["location"]["state"],
         "indexed"
@@ -571,6 +585,9 @@ fn lost_replies_do_not_repeat_and_receipts_must_match() {
     let f = Fixture::new();
     f.fault("drop");
     assert!(matches!(f.send(Fund), Err(Error::Uncertain)));
+    let pending = f.open().status(&f.node).unwrap()["pending"].clone();
+    assert_eq!(pending["next_step"], "check_history_and_receipt");
+    assert!(pending["exact_call_height"].is_null());
     assert!(f.quote(Fund).is_err());
     assert!(f.confirm().is_err());
     f.change(|s| assert_eq!(s.sent, 1));

@@ -2,15 +2,25 @@
 
 Pusaka helps a family recover a Parano1d wallet and check who can act on an inheritance contract. Each recipient has a separate deposit, review period and fixed payout address.
 
-**Start with the practice reader. Never send funds to a practice address.** The reader and desktop API cannot request a transaction. The two optional pilot binaries have different permissions.
+[Practice in your browser](https://pusaka.space/#/recover) · [Mainnet evidence](https://pusaka.space/proof/) · [Downloads](https://pusaka.space/downloads/)
+
+**Never send funds to a practice address.** The web app, desktop app and reader cannot request payments. The mainnet pilot can spend real NOID through local Core. The pilot has no independent audit. Keep personal savings out of it.
+
+## Try the recovery test
+
+1. Select **Recover the wallet** with one contact missing. Check the three restored addresses.
+2. Find **Out of date** below the addresses. The wallet is correct, but the old contract record predates a check-in. Select **Load the newer record**.
+3. Open **Check a family card**. Compare a public card with the intended recipient and separately saved contract address. Try the wrong person.
+4. Open **Rehearse a claim**. Compare cancellation before maturity with collection after the review period. The browser runs the Rust rules locally with simulated deposits.
 
 | Program | Purpose | Guide |
 | --- | --- | --- |
+| Browser and Windows desktop | Run a practice session. The Windows app can also check local Core nodes and real family cards | [App guide](docs/INTEGRATION.md) |
 | `pusaka` | Run the offline exercise with disposable wallets | [Practice reader](docs/READER.md) |
 | `pusaka-mainnet` | Review a deposit, check in, request, cancel, collect, close and verify receipts through local Core | [Mainnet pilot](docs/MAINNET.md) |
 | `pusaka-vault` | Make and verify separate recovery cards for an offline pilot wallet | [Offline vault](docs/VAULT.md) |
 
-The [mainnet check](docs/mainnet-preflight.json) used two synchronized Core wallets on one computer. Both nodes agreed on the chain tip. Core accepted two public openings and the family node retained them. The funded transaction paths have passed simulated tests. **No mainnet deposit or payout has been confirmed.** The pilot is unaudited. Keep personal savings out of it.
+Two dedicated Core wallets on one computer participated in the pilot. The [initial check](docs/mainnet-preflight.json) exercised both openings without funds. A separate live run confirmed two deposits of 0.2 NOID each. See the [verification report](docs/VERIFICATION.md) for the evidence and its limits.
 
 ## Try it in one command
 
@@ -52,11 +62,11 @@ The folder includes an A4 sheet, separate QR images, public family records and e
 - Rebuild a public contract from a family QR. Confirm the intended recipient and an independently obtained commitment.
 - Check a local node, compare an exact slot and creation ID, request a preview or verify a historical receipt. A disconnected or inactive node cannot establish a spendable balance.
 
-The [verification report](docs/VERIFICATION.md) separates native execution, wallet proofs, real node checks and synthetic responses. The optional offline test generates and verifies Core authorization proofs for two funding payments and seven contract calls on synthetic inputs. No funded on-chain payment, cancellation or payout has been confirmed.
+The optional offline test generates and verifies Core authorization proofs for two funding payments and seven contract calls on synthetic inputs. The real pilot uses separate wallets, cases and receipts.
 
-## Desktop integration
+## Run the browser and desktop apps
 
-The desktop app currently shows the existing welcome screen. The Rust command and [typed client](src/pusaka.ts) are ready for the frontend template. Use the CLI for the complete exercise today.
+For browser practice, install Node.js 24, run `npm ci` and `npm run dev`, then open http://127.0.0.1:1420. The checked-in WebAssembly module contains the Rust practice engine. It needs no account or node. For the desktop exercise, start the app and select **Local node** to check the pilot profiles. The [typed client](src/pusaka.ts) selects the host.
 
 Install Node.js 24, npm, Rust with rustfmt and Clippy, and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows needs WebView2.
 
@@ -69,9 +79,9 @@ npm run desktop
 | Command | Result |
 | --- | --- |
 | `npm run pusaka -- demo` | Runs the offline exercise |
-| `npm run dev` | Starts the React shell on 127.0.0.1 port 1420 |
+| `npm run dev` | Starts the web app on 127.0.0.1 port 1420 |
 | `npm run desktop` | Opens Tauri and starts the same dev server |
-| `npm run check` | Checks TypeScript, builds the shell and runs the Node and Rust workspace tests |
+| `npm run check` | Checks TypeScript, builds the site and runs the Node and Rust workspace tests |
 | `npm run desktop:build -- --ci` | Builds the desktop executable without an installer |
 
 Run one dev server at a time. Keep the Windows desktop executable with its adjacent WebView2 loader DLL.

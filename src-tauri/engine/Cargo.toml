@@ -6,6 +6,9 @@ publish = false
 description = "Local recovery and inheritance rehearsals for Parano1d"
 default-run = "pusaka"
 
+[lib]
+crate-type = ["rlib","cdylib"]
+
 [features]
 proof-check = ["dep:noid_gkr"]
 mainnet = []
@@ -43,11 +46,20 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 slip39-core = "0.1.5"
 thiserror = "2"
-ureq = { version = "3.6", default-features = false }
 zeroize = { version = "1.8", features = ["derive"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["fs", "process"], optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq = { version = "3.6", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.131"
+chrono = { version = "0.4", default-features = false, features = ["wasmbind"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 tempfile = "3"

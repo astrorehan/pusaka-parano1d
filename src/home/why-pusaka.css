@@ -1,0 +1,26 @@
+.why-card { max-width: 1120px; margin: 0 auto; padding: 14px; border-radius: 32px; background: var(--surface); box-shadow: var(--lp-card-shadow); }
+.why-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: left; }
+.why-table :is(th, td) { padding: 20px; vertical-align: top; font-size: 15.5px; line-height: 1.45; text-wrap: pretty; }
+.why-table td { color: var(--text-muted); }
+.why-table th { color: var(--text); font-weight: 600; }
+.why-table th > span { display: flex; align-items: center; gap: 10px; }
+.why-table th svg { flex: none; width: 20px; height: 20px; stroke-width: 1.65; }
+.why-table tbody :is(th, td):not(.why-us) { border-top: 1px solid var(--border); }
+.why-table .why-us { padding-inline: 24px; background: #131b33; color: #ece6db; font-weight: 500; }
+.why-table tbody .why-us { border-top: 1px solid rgb(236 230 219 / 0.13); }
+.why-table thead .why-us { --text: #ece6db; border-radius: 20px 20px 0 0; color: #f0c98e; }
+.why-table tbody tr:last-child .why-us { border-radius: 0 0 20px 20px; }
+.why-note { max-width: 62ch; margin: 22px auto 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; text-align: center; text-wrap: pretty; }
+
+/* On a phone each situation is its own block, and Pusaka's answer is the lit one. */
+@media (max-width: 767px) {
+  .why-card { padding: 12px; border-radius: 24px; }
+  .why-table, .why-table tbody, .why-table tr, .why-table tbody :is(th, td) { display: block; }
+  .why-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .why-table tbody tr + tr { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .why-table tbody :is(th, td):not(.why-us) { padding: 7px 10px; border: 0; }
+  .why-table tbody th { font-size: 18px; }
+  .why-table tbody td::before { content: attr(data-who); display: block; margin-bottom: 1px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .why-table tbody .why-us, .why-table tbody tr:last-child .why-us { margin-top: 8px; padding: 12px 14px; border: 0; border-radius: 16px; }
+  .why-table tbody .why-us::before { color: #f0c98e; }
+}

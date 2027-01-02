@@ -2,7 +2,7 @@
 
 Use this guide for a small, supervised test with wallets that you control. Each case is one real ABI 3 deposit. Keep a separate case for each beneficiary. This pilot has no independent security audit. A key loss, a fee increase or a defect can lock or lose the entire deposit. Do not entrust personal savings or another person's assets to the pilot.
 
-The [mainnet report](mainnet-preflight.json) records two synchronized Core profiles on one Windows computer. Both profiles checked two different openings. The family profile saved and reloaded them. The check submitted no transactions. A funded call or payout still requires separate evidence.
+The [preflight report](mainnet-preflight.json) covers two synchronized Core profiles on one Windows computer. The family profile saved and reloaded both openings. The preflight submitted no transactions. The [verification log](VERIFICATION.md) reports the separate live pilot.
 
 ## Choose the right program
 
@@ -136,6 +136,20 @@ For example, select the action key for the second case and review its request.
 An owner can instead use `withdraw` to close a funded case before handover. After handover the family action address controls the case. A canceled claim pays the owner. A successful collection pays the fixed recipient. The final close sends the reserve less the fee to the owner. Use Core to check the receiving addresses and confirmed balances. A contract receipt is historical evidence.
 
 ## Preserve evidence and recover after interruption
+
+Read `status FOLDER` on a synchronized node. A pending operation blocks new reviews. The `pending.next_step` field shows the next safe check.
+
+| Step | Action |
+| --- | --- |
+| `wait_for_inclusion` | The reviewed block is still ahead or the node still sees the transaction in its pool. Check again after a block. |
+| `confirm` | Run `confirm FOLDER` to obtain and verify the receipt. The transaction index alone cannot replace the receipt. |
+| `check_history_and_receipt` | Inspect Core history and the input. Resolve the existing intent. Never repeat a funding or closing payment. |
+| `wait_for_finality` | The node sees the original input after a missed block. Wait for `blocks_until_retirement_check` to reach zero. |
+| `check_retire_expired` | Compare both nodes. Run `retire-expired FOLDER` only for the missed call. This command rechecks the chain, mempool and unspent input. It cannot send a transaction. |
+
+A check-in, request or collection commits to one inclusion height. A new block can arrive during review. If a call misses its height, both the fee and the principal stay in the original live input until a valid spend. Check the input and the receipt before you draw that conclusion. A zero countdown alone gives no permission to send. A new review after retirement requires a new interactive decision. Start it soon after a new block.
+
+**Inclusion risk.** Miners can keep working on a block they prepared before the call arrived. A wallet can miss many consecutive attempts. A higher fee cannot guarantee a fresh block template. A review period counts from the included request. Once the request matures, the family must collect for the fixed recipient. The action key can return an unrequested deposit to the owner after handover with `cancel`. That close also works during review before maturity. A close has no successor, so it can remain valid in a later block. Never resend a pending close.
 
 - Keep the whole case folder, including each intent, admission and proof. A file lock protects one local copy. It cannot stop a second operator using another copy. Designate one active writer.
 - When `status` shows an unknown outcome, stop. Never repeat funding. Find the funding ID in Core history. Use `confirm FOLDER --txid ID`. A pending call already has the reviewed TXID. Use `confirm FOLDER` for that call. To supply an external receipt, append `--receipt FILE` with raw Core hex. The verifier checks the correct format for the operation.

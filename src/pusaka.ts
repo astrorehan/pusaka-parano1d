@@ -258,6 +258,10 @@ export interface PusakaError { code: string; message: string }
 
 export async function pusaka<R extends Request>(request: R): Promise<Replies[R['op']]> {
   if (!isTauri()) {
+    if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
+      const { runPractice } = await import('./browser-engine')
+      return runPractice(request)
+    }
     throw { code: 'desktop_required', message: 'Open Pusaka in the desktop app.' } satisfies PusakaError
   }
   return invoke<Replies[R['op']]>('pusaka', { request: JSON.stringify(request) })

@@ -8,6 +8,10 @@ Separate December experiments explored passkeys, QR recovery, SLIP-39, AES-GCM, 
 
 ## During the build period
 
+The web app adapts the landing page, workspace layout, visual components and original artwork from the author's [Pusaka Reactive](https://github.com/astrorehan/pusaka-reactive) project. See the [design license](../public/licenses/Pusaka.txt). The Parano1d workflow, WebAssembly adapter, local node screens, private receipt checks and public summary are specific to this project. The earlier app's network clients and wallet integrations do not run here.
+
+The interface uses React, React Router, Lucide, Three.js, Geist, Geist Mono and Fraunces. The web build emits notices in `/licenses/web.md`. The [engine notices](../public/licenses/engine.txt) cover the browser module. The Windows release includes WebView2 loader notices.
+
 The new Rust workspace member turns the experiments into an integrated reader. It includes a parameterized ABI 3 program, allocation and replay logic, wallet and record encryption, printable recovery cards, family packets, a CLI, a Tauri bridge, a typed TypeScript client and automated tests. The new verification tools compare the reader with Core and independent implementations.
 
 The pilot adds separate mainnet and offline vault binaries. New work includes wallet role checks, fresh schedules, interactive transaction review, a case journal, receipt verification and recovery into an empty Core data directory. A two-node mainnet check validated public terms without funding. The isolated Core check also opened a wallet restored from disposable cards.

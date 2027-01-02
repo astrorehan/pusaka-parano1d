@@ -1,0 +1,14 @@
+{
+  "funding": [
+    {
+      "deposited_micronoid": "200000",
+      "funding_fee_micronoid": "9000",
+      "wallet_debit_micronoid": "209000"
+    },
+    {
+      "deposited_micronoid": "200000",
+      "funding_fee_micronoid": "9000",
+      "wallet_debit_micronoid": "209000"
+    }
+  ]
+}

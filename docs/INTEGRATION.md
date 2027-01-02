@@ -2,6 +2,14 @@
 
 Use [src/pusaka.ts](../src/pusaka.ts) for the request and reply types. The desktop command is `pusaka`. The argument `request` contains one JSON string. The standalone reader accepts the same JSON through standard input with `pusaka request`. It sends JSON results to standard output and error objects to standard error. A failed operation returns a nonzero exit code.
 
+## Use the desktop app
+
+On Windows x64, extract the full desktop ZIP. Keep the executable and WebView2Loader.dll in one folder. Open `pusaka-parano1d.exe` and select **Recover a wallet**. The three exercises use disposable data. Restarting the app clears the session.
+
+For a read-only mainnet check, start the [local Core profiles](MAINNET.md). Open **Local node** and select **Check node** on each profile. Compare the block, peer count and ABI. Select a family QR that the pilot exported after confirmation. Enter the payout address and the contract address that you obtained separately. Check both nodes. A matching historical receipt alone cannot establish a live balance.
+
+The desktop app has no approval control. Use the separate mainnet binary for a supervised transaction. Use the vault only on a trusted offline device.
+
 ## Start the guided exercise
 
 ```ts
@@ -43,7 +51,7 @@ To step through a rehearsal, call `replay` with a copy of the scenario and a pre
 - Card image fields use standard base64 without a data URL prefix. Their contents are PNG or JPEG bytes. `sheet_pdf_base64` contains a complete one-page PDF. Handle it as private data.
 - Keep one desktop request in flight. Drop session references when the window closes or the user resets. Do not use analytics, console logs, browser storage or a URL to transport cards.
 - The native host rejects requests over 46 MiB. The card reader accepts up to four images, each at most 8 MiB and 5000 pixels per side. A recovery check accepts up to 32 encrypted copies. One encrypted file can contain up to 8192 bytes.
-- The browser-only development server cannot run native commands. The typed helper returns `desktop_required` when no Tauri host is present. It makes no network fallback.
+- On HTTPS or localhost the [browser adapter](../src/browser-engine.ts) starts a local worker for each request. The worker loads the bundled Rust WebAssembly module. It has no Core transport. Node and pilot operations return `desktop_required`. A worker stops after each reply or after 60 seconds.
 
 ## Requests
 

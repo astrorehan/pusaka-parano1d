@@ -1,0 +1,129 @@
+.shell { min-height: 100dvh; display: flex; flex-direction: column; }
+
+/* A quiet note beside the wordmark: a hairline, a gold dot and one word. The title carries the full meaning. */
+.testnet-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding-left: 12px; border-left: 1px solid var(--border);
+  color: var(--text-muted); font-size: 12px; line-height: 1; font-weight: 500; letter-spacing: 0.01em;
+  white-space: nowrap; flex: none; text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) { .testnet-badge:hover { color: var(--text); } }
+.testnet-badge::before {
+  content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: var(--gold, var(--warning));
+}
+@media (max-width: 439.98px) { .testnet-badge { display: none; } }
+
+/* ---------------------------------------------------------------- header */
+
+.header {
+  position: relative; z-index: 20;
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) var(--gutter); max-width: 1200px; width: 100%; margin: 0 auto;
+}
+.header__start {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: none;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-2); flex: none;
+  color: var(--text); text-decoration: none; min-height: 44px; border-radius: var(--radius-input);
+}
+.brand__name { font-family: var(--font-heading); font-size: var(--text-20); font-weight: 500; letter-spacing: -0.01em; }
+
+.header__links { display: none; gap: var(--space-1); margin-left: var(--space-4); }
+.header__links a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3);
+  border-radius: var(--radius-button);
+  color: var(--text-muted); text-decoration: none; font-size: var(--text-15);
+  font-weight: 420; line-height: 1; white-space: nowrap;
+  transition: color 150ms ease;
+}
+.header__links a[aria-current='page'] { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .header__links a:hover { color: var(--text); } }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Scale the label within the link's fixed hit area. */
+  .header__links a > span {
+    pointer-events: none;
+    transition: transform 180ms var(--ease-out);
+  }
+  .header__links a:hover > span {
+    transform: scale(var(--nav-label-hover-scale, 1.4));
+  }
+}
+
+.header__actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); }
+.header__actions .header__theme { display: none; }
+@media (min-width: 360px) { .header__actions { gap: var(--space-2); } }
+@media (min-width: 768px) {
+  .header__links { display: flex; }
+  .header__actions .header__theme { display: inline-grid; }
+  .phone-menu { display: none; }
+}
+@media (768px <= width < 900px) {
+  .header { gap: var(--space-2); }
+  .header__links { margin-left: 0; --nav-label-hover-scale: 1.12; }
+  .header__links a { padding-inline: var(--space-1); }
+}
+/* Equal side columns center the navigation. */
+@media (min-width: 900px) {
+  .header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .header .brand, .header__start { justify-self: start; }
+  .header__links { margin-left: 0; gap: var(--space-2); }
+  .header__actions { justify-self: end; margin-left: 0; }
+}
+
+@media (max-width: 439.98px) {
+  .header { gap: 8px; padding-inline: 12px 10px; }
+  .header__start { gap: 8px; }
+  .header__actions { gap: 4px; }
+  .header .wallet-btn { padding-inline: 14px; }
+  .header .wallet-btn:not([aria-busy]) .btn__icon { display: none; }
+  .header .wallet-btn[aria-busy] .btn__label { display: none; }
+}
+@media (max-width: 359px) {
+  .brand__name { font-size: 18px; }
+}
+
+/* Two icons in one place (menu/close, moon/sun): a quick crossfade, never a jump. */
+.icon-swap { grid-area: 1 / 1; display: inline-flex; opacity: 0; transform: scale(0.8) rotate(-30deg); transition: opacity 150ms ease, transform 150ms var(--ease-out); }
+.icon-swap[data-on] { opacity: 1; transform: none; }
+
+/* ---------------------------------------------------------------- phone menu */
+
+/* The panel lines up with the header's right edge (the header is its positioned parent). */
+.phone-menu { position: static; }
+.phone-menu__panel { width: min(300px, calc(100vw - 2 * var(--gutter))); right: var(--gutter); top: calc(100% - var(--space-2)); }
+
+.menu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.menu-item {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%;
+  min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-button);
+  border: 0; background: transparent; color: var(--text);
+  font-size: var(--text-16); font-weight: 500; text-align: left; text-decoration: none;
+  transition: background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.menu-item:active { background: var(--surface-hover); }
+.menu-item[aria-current='page'] { background: var(--surface-2); }
+.menu-item__ext { margin-left: auto; width: 16px; height: 16px; stroke-width: 1.5; color: var(--text-muted); }
+.menu-item__icon { width: 20px; height: 20px; stroke-width: 1.5; color: var(--text-muted); }
+@media (hover: hover) and (pointer: fine) { .menu-item:hover { background: var(--surface-hover); } }
+.menu-sep { height: 1px; background: var(--border); margin: var(--space-2) var(--space-3); }
+
+/* A plain switch: track and thumb. Only the thumb moves. */
+.switch {
+  margin-left: auto; flex: none; position: relative;
+  width: 36px; height: 22px; border-radius: var(--radius-full);
+  background: var(--border-strong); transition: background-color 150ms ease;
+}
+.switch__thumb {
+  position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 150ms var(--ease-out);
+}
+.menu-item--switch[aria-checked='true'] .switch { background: var(--accent-text); }
+.menu-item--switch[aria-checked='true'] .switch__thumb { transform: translateX(14px); }
+
+.main { flex: 1; width: 100%; }
+.main:focus { outline: none; }

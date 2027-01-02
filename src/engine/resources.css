@@ -1,0 +1,55 @@
+.rs { width: min(1060px, 100% - 2 * var(--gutter)); margin: 0 auto; font-variant-numeric: tabular-nums; }
+.rs header, .rs footer, .rs-section-title, .rs-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.rs header { padding: 25px 0; }
+.rs footer { margin: 50px 0 20px; padding: 26px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.rs a, .rs nav, .rs button, .rs-verified, .rs-toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 550; }
+.rs a { text-decoration: none; }
+.rs a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rs button { border: 0; padding: 10px; border-radius: 30px; background: transparent; }
+.rs button:hover { background: var(--surface-hover); }
+.rs nav { gap: 24px; font-size: 15px; }
+.rs nav a { color: var(--text); }
+.rs nav svg { width: 19px; height: 19px; }
+.rs .rs-brand { color: var(--text); font: 550 26px var(--font-heading); letter-spacing: -1px; gap: 10px; }
+.rs-intro { border-radius: 26px; padding: clamp(26px, 6vw, 72px); margin: 8px 0 54px; background: linear-gradient(105deg, var(--hero-studio) 25%, color-mix(in srgb, var(--hero-studio) 89%, transparent) 53%, transparent 95%), url('/landing/footer-terraces.webp') center right/cover; }
+.rs h1 { margin: 15px 0 16px; font-size: clamp(39px, 5vw, 64px); letter-spacing: -.04em; line-height: 1.02; max-width: 14ch; }
+.rs h2 { font-size: clamp(26px, 4vw, 38px); letter-spacing: -.035em; }
+.rs h3 { font: 500 30px var(--font-heading); margin: 18px 0 9px; letter-spacing: -.035em; }
+.rs-intro > p:not(.rs-eyebrow) { font-size: clamp(16px, 1.6vw, 19px); max-width: 45ch; margin-bottom: 27px; }
+.rs .rs-primary { padding: 13px 21px; background: var(--primary); color: var(--on-primary); border-radius: 27px; gap: 14px; font-size: 15px; }
+.rs .rs-primary:hover { text-decoration: none; background: var(--primary-hover); }
+.rs-section-title { flex-wrap: wrap; margin-bottom: 14px; }
+.rs-eyebrow { text-transform: uppercase; font: 550 12px var(--font-mono); letter-spacing: .08em; color: var(--gold); }
+.rs-toggle { background: var(--surface-2); border-radius: 32px; padding: 4px; }
+.rs-toggle button { padding: 8px 16px; font-size: 14px; }
+.rs-toggle [aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
+.rs-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; margin: 26px 0 40px; }
+.rs-card { padding: clamp(20px,3vw,34px); background: var(--surface); border: 1px solid var(--border); border-radius: 22px; display: flex; flex-direction: column; }
+.rs-card > p, .rs-explain p, .rs-note { color: var(--text-muted); line-height: 1.6; }
+.rs-card > p { margin-bottom: 24px; }
+.rs-note { font-size: 14px; }
+.rs-card .rs-row { flex-wrap: wrap; gap: 5px 14px; }
+.rs-card details { margin-top: 16px; font-size: 14px; color: var(--text-muted); }
+.rs-card summary { cursor: pointer; }
+.rs-card code { display:block; margin:10px 0; font: 13px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.rs-actions { display:flex; flex-wrap: wrap; align-items:center; gap:16px; margin-top:auto; }
+.rs-verified { color: var(--accent-text); background: var(--accent-soft); border-radius: 18px; padding: 4px 12px; font-size: 14px; }
+.rs ol { list-style: none; margin: 0 0 20px; padding:0; }
+.rs li { padding:17px 0; border-bottom:1px solid var(--border); }
+.rs li strong { font-weight: 550; }
+.rs li span { color: var(--text-muted); font-size: 14px; }
+.rs dl { margin: auto 0 0; }
+.rs dt { font-size: 15px; color:var(--text-muted); }
+.rs dd { margin:0; font-weight: 550; }
+.rs dl .rs-row { margin-top: 9px; }
+.rs-explain { max-width: 70ch; }
+.rs-explain p { margin: 12px 0; }
+@media(max-width:760px){
+  .rs-grid { grid-template-columns: minmax(0,1fr); }
+  .rs-intro { background: linear-gradient(var(--hero-studio) 34%, color-mix(in srgb, var(--hero-studio) 91%, transparent) 68%, transparent), url('/landing/footer-terraces.webp') bottom/cover; padding-bottom:86px; margin-bottom:36px; }
+  .rs nav { gap: 5px; font-size: 13px; }
+  .rs .rs-brand { font-size: 22px; gap: 6px; }
+  .rs header { padding: 12px 0; gap: 6px; }
+  .rs .rs-primary { font-size:14px; padding:12px 16px; gap:7px; }
+  .rs footer { flex-wrap:wrap; }
+}

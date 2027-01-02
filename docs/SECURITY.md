@@ -2,6 +2,12 @@
 
 The reader and desktop host use disposable identities. Never fund their addresses. The optional [mainnet CLI](MAINNET.md) can request real transactions. The [offline vault](VAULT.md) can read and restore pilot wallet files. Neither pilot has an independent security audit. Use dedicated low-value wallets. Do not use Pusaka as a custody service or as your sole backup.
 
+## Web practice
+
+Treat the browser as a training environment. The browser module has no node client, file vault or spending command. The app starts a worker on the same origin for each request. A worker can read the supplied cards. Use disposable examples only. Never type a seed phrase or load a personal recovery kit on the website.
+
+The site serves static assets. A reload removes the active practice state. A browser can retain downloads, tab images, theme settings, scroll positions and cached assets. A browser extension, a compromised origin or an infected device can see displayed data. The desktop app can inspect a real public family card against local Core. Keep the private journal and wallet files outside the site and the source repository.
+
 ## What the reader protects
 
 The reader creates a random 32-byte practice seed and a separate random 32-byte wrapping key with the operating system random source. It derives three addresses with the Core wallet procedure. It returns only the addresses. The CLI never needs a personal wallet file.

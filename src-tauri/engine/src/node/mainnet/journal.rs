@@ -1,6 +1,8 @@
 //! One directory per independently funded share. A durable intent precedes
 //! every wallet call. If the connection fails, the case only accepts evidence.
-use super::{digest, evidence::Evidence, review::Admission, Mainnet, Operation, Pilot, Quote};
+use super::{
+    digest, evidence::Evidence, review::Admission, Location, Mainnet, Operation, Pilot, Quote,
+};
 use crate::{backup::SavedShare, family, node::Finding, Error, Result};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -12,11 +14,25 @@ use std::{
 
 const LIMIT: usize = super::super::MAX_RECEIPT_HEX + 32768;
 const MAX_STEPS: usize = 256;
+const BLOCKS_AFTER_MISSED_CALL: u64 = 18;
 #[cfg(test)]
 mod tests;
 const PENDING: Error = Error::Action(
-    "A submission is unresolved. Confirm the existing transaction before another operation.",
+    "A submission is unresolved. Read status and follow pending.next_step. Do not send again.",
 );
+
+fn retirement_height(q: &Quote) -> Result<Option<u64>> {
+    match q.operation {
+        Operation::CheckIn | Operation::Request | Operation::Collect => q
+            .next_height
+            .checked_add(BLOCKS_AFTER_MISSED_CALL)
+            .map(Some)
+            .ok_or(Error::Overflow),
+        Operation::Fund | Operation::Withdraw | Operation::Cancel | Operation::ReturnReserve => {
+            Ok(None)
+        }
+    }
+}
 
 fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let f = File::open(path).map_err(|_| Error::File)?;
@@ -214,10 +230,15 @@ impl Case {
         self.check_history(node)?;
         let tip = node.ready()?;
         let record = self.current().map_or(&self.pilot.initial, |s| &s.record);
+        let mut exact_input = false;
         let review = if let Some(s) = self.current() {
             let inspection = node.node.inspect(record, Some(&s.snapshot))?;
-            let review = if inspection.finding == Finding::ExactMatch {
-                Some(record.review(&s.snapshot, tip.height + 1)?)
+            exact_input = inspection.finding == Finding::ExactMatch;
+            let review = if exact_input {
+                Some(record.review(
+                    &s.snapshot,
+                    tip.height.checked_add(1).ok_or(Error::Overflow)?,
+                )?)
             } else {
                 None
             };
@@ -228,8 +249,27 @@ impl Case {
         let pending = if let Some((q, sent)) = &self.pending {
             let id = sent.as_ref().map(|a| &a.txid).or(q.expected_txid.as_ref());
             let location = id.map(|txid| node.locate(txid, &tip)).transpose()?;
+            let earliest = retirement_height(q)?;
+            let next_step = match (&location, earliest) {
+                (Some(Location::Indexed { .. }), _) => "confirm",
+                (Some(Location::Mempool), _) => "wait_for_inclusion",
+                (Some(Location::Unknown), Some(at)) if exact_input => {
+                    if tip.height < q.next_height {
+                        "wait_for_inclusion"
+                    } else if tip.height < at {
+                        "wait_for_finality"
+                    } else {
+                        "check_retire_expired"
+                    }
+                }
+                _ => "check_history_and_receipt",
+            };
             Some(
                 json!({"operation":q.operation,"txid":id,"location":location,
+                "next_step":next_step,
+                "exact_call_height":earliest.map(|_|q.next_height.to_string()),
+                "earliest_retirement_height":earliest.map(|height|height.to_string()),
+                "blocks_until_retirement_check":earliest.map(|height|height.saturating_sub(tip.height).to_string()),
                 "state":if sent.is_some() {"submitted_unconfirmed"} else {"unknown_do_not_resend"}}),
             )
         } else {
@@ -284,19 +324,16 @@ impl Case {
             .pending
             .as_ref()
             .ok_or(Error::Action("There is no pending operation."))?;
-        if !matches!(
-            q.operation,
-            Operation::CheckIn | Operation::Request | Operation::Collect
-        ) {
+        let Some(earliest) = retirement_height(q)? else {
             return Err(Error::Action(
                 "Funding and terminal payments have no exact-height successor. Check the receipt.",
             ));
-        }
+        };
         let input = self.current().ok_or(Error::Format)?;
         let txid = q.expected_txid.as_deref().ok_or(Error::Format)?;
         self.check_history(node)?;
         let tip = node.ready()?;
-        if tip.height < q.next_height.checked_add(18).ok_or(Error::Overflow)?
+        if tip.height < earliest
             || node.locate(txid, &tip)? != super::Location::Unknown
             || node
                 .node

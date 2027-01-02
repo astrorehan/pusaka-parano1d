@@ -1,0 +1,14 @@
+#splash {
+  --s-bg: #faf7f2; --s-ink: #131b33; --s-gold: #93633a;
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  color: var(--s-ink); background: var(--s-bg);
+  animation: loading-in 160ms ease 180ms both;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) #splash { --s-bg: #0c1320; --s-ink: #fff8ef; --s-gold: #f0c98e; }
+}
+:root[data-theme='dark'] #splash { --s-bg: #0c1320; --s-ink: #fff8ef; --s-gold: #f0c98e; }
+@media (scripting: none) { #splash { display: none; } }
+#splash svg { width: 72px; height: 72px; fill: currentColor; }
+#splash circle { fill: var(--s-gold); }
+@keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
