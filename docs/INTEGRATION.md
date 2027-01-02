@@ -4,7 +4,7 @@ Use [src/pusaka.ts](../src/pusaka.ts) for the request and reply types. The deskt
 
 ## Use the desktop app
 
-On Windows x64, extract the full desktop ZIP. Keep the executable and WebView2Loader.dll in one folder. Open `pusaka-parano1d.exe` and select **Recover a wallet**. The three exercises use disposable data. Restarting the app clears the session.
+On Windows x64, extract the full desktop ZIP. Keep the executable and WebView2Loader.dll in one folder. Open `pusaka-parano1d.exe` and select **Try the quick demo** to test all four checks. To explore each exercise in detail, start with **Recover a wallet**. The exercises use disposable data. Restarting the app clears the session.
 
 For a read-only mainnet check, start the [local Core profiles](MAINNET.md). Open **Local node** and select **Check node** on each profile. Compare the block, peer count and ABI. Select a family QR that the pilot exported after confirmation. Enter the payout address and the contract address that you obtained separately. Check both nodes. A matching historical receipt alone cannot establish a live balance.
 
@@ -54,6 +54,8 @@ To step through a rehearsal, call `replay` with a copy of the scenario and a pre
 - On HTTPS or localhost the [browser adapter](../src/browser-engine.ts) starts a local worker for each request. The worker loads the bundled Rust WebAssembly module. It has no Core transport. Node and pilot operations return `desktop_required`. A worker stops after each reply or after 60 seconds.
 
 ## Requests
+
+For the original schedule, omit `request_window_blocks` and use a positive `idle_blocks`. For a fixed window, set `idle_blocks` to the text `"0"` and `request_window_blocks` to an integer. A fixed-window review returns `last_request_height` and `scheduled_collection_height`. If no request arrived by the cutoff, the stage is `window_expired` and only a return to the owner is available. The program counters cannot establish when a fixed request was included. Use its receipt for that information.
 
 | Operation | Required fields | Optional fields | Response |
 | --- | --- | --- | --- |

@@ -1,14 +1,66 @@
 {
-  "funding": [
-    {
-      "deposited_micronoid": "200000",
-      "funding_fee_micronoid": "9000",
-      "wallet_debit_micronoid": "209000"
-    },
-    {
-      "deposited_micronoid": "200000",
-      "funding_fee_micronoid": "9000",
-      "wallet_debit_micronoid": "209000"
-    }
-  ]
+  "cancel": {
+    "fees_micronoid": "17400",
+    "wallet_debit_micronoid": "194200",
+    "returned_to_owner_micronoid": "176800",
+    "paid_to_recipient_micronoid": "0",
+    "events": [
+      {
+        "operation": "fund",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "0",
+        "retained_micronoid": "188400"
+      },
+      {
+        "operation": "request",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "0",
+        "retained_micronoid": "182600"
+      },
+      {
+        "operation": "cancel",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "176800",
+        "retained_micronoid": "0"
+      }
+    ]
+  },
+  "payout": {
+    "fees_micronoid": "26400",
+    "wallet_debit_micronoid": "194200",
+    "returned_to_owner_micronoid": "54200",
+    "paid_to_recipient_micronoid": "113600",
+    "events": [
+      {
+        "operation": "fund",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "0",
+        "retained_micronoid": "188400"
+      },
+      {
+        "operation": "request",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "0",
+        "retained_micronoid": "182600"
+      },
+      {
+        "operation": "collect",
+        "fee_micronoid": "9000",
+        "payout_micronoid": "113600",
+        "retained_micronoid": "60000"
+      },
+      {
+        "operation": "return_reserve",
+        "fee_micronoid": "5800",
+        "payout_micronoid": "54200",
+        "retained_micronoid": "0"
+      }
+    ]
+  },
+  "prior_returns": {
+    "fees_micronoid": "29600",
+    "wallet_debit_micronoid": "418000",
+    "returned_to_owner_micronoid": "388400",
+    "paid_to_recipient_micronoid": "0"
+  }
 }

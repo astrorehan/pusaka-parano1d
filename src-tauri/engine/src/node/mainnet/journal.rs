@@ -22,16 +22,13 @@ const PENDING: Error = Error::Action(
 );
 
 fn retirement_height(q: &Quote) -> Result<Option<u64>> {
-    match q.operation {
-        Operation::CheckIn | Operation::Request | Operation::Collect => q
-            .next_height
-            .checked_add(BLOCKS_AFTER_MISSED_CALL)
-            .map(Some)
-            .ok_or(Error::Overflow),
-        Operation::Fund | Operation::Withdraw | Operation::Cancel | Operation::ReturnReserve => {
-            Ok(None)
-        }
-    }
+    q.last_call_height()?
+        .map(|height| {
+            height
+                .checked_add(BLOCKS_AFTER_MISSED_CALL)
+                .ok_or(Error::Overflow)
+        })
+        .transpose()
 }
 
 fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
@@ -179,8 +176,7 @@ impl Case {
             let admission = admission.ok_or(Error::Format)?;
             if admission.txid != evidence.txid
                 || !digest(&evidence.block_hash)
-                || evidence.height < quote.next_height
-                || (step > 1 && next.is_some() && evidence.height != quote.next_height)
+                || !quote.accepts_height(evidence.height)?
                 || evidence.live_at_confirmation.as_ref().map(|s| &s.record) != next.as_ref()
             {
                 return Err(Error::Format);
@@ -250,11 +246,12 @@ impl Case {
             let id = sent.as_ref().map(|a| &a.txid).or(q.expected_txid.as_ref());
             let location = id.map(|txid| node.locate(txid, &tip)).transpose()?;
             let earliest = retirement_height(q)?;
+            let last = q.last_call_height()?;
             let next_step = match (&location, earliest) {
                 (Some(Location::Indexed { .. }), _) => "confirm",
                 (Some(Location::Mempool), _) => "wait_for_inclusion",
                 (Some(Location::Unknown), Some(at)) if exact_input => {
-                    if tip.height < q.next_height {
+                    if last.is_some_and(|height| tip.height < height) {
                         "wait_for_inclusion"
                     } else if tip.height < at {
                         "wait_for_finality"
@@ -267,7 +264,8 @@ impl Case {
             Some(
                 json!({"operation":q.operation,"txid":id,"location":location,
                 "next_step":next_step,
-                "exact_call_height":earliest.map(|_|q.next_height.to_string()),
+                "exact_call_height":last.filter(|height| *height==q.next_height).map(|height|height.to_string()),
+                "last_call_height":last.map(|height|height.to_string()),
                 "earliest_retirement_height":earliest.map(|height|height.to_string()),
                 "blocks_until_retirement_check":earliest.map(|height|height.saturating_sub(tip.height).to_string()),
                 "state":if sent.is_some() {"submitted_unconfirmed"} else {"unknown_do_not_resend"}}),
@@ -288,6 +286,7 @@ impl Case {
         Ok(
             json!({"source":"local_journal_and_mainnet_state","state":state,"pending":pending,
             "terms":record.terms,"opening":record.address,"deposit_micronoid":self.pilot.deposit_micronoid.to_string(),
+            "exact_funding":self.pilot.exact_funding,
             "recorded_steps":self.history.len(),"height":tip.height.to_string(),"current":review,
             "last_txid":self.history.last().map(|s| &s.admission.txid),
             "last_confirmations":self.history.last().map(|s| tip.height.saturating_sub(s.evidence.height).saturating_add(1).to_string())}),
@@ -316,9 +315,8 @@ impl Case {
         Ok(json!({"state":"watching","opening":record.address,"sent":false}))
     }
 
-    /// Only continuing calls commit to an exact block through State0.
-    /// Wait for the 18-block finality boundary before retiring a missed
-    /// height. A missing transaction alone never justifies another payment.
+    /// Only calls with a proven last valid block can expire here. A missing
+    /// transaction alone never justifies another payment.
     pub fn retire_expired(&self, node: &Mainnet) -> Result<Value> {
         let (q, _) = self
             .pending
@@ -326,7 +324,7 @@ impl Case {
             .ok_or(Error::Action("There is no pending operation."))?;
         let Some(earliest) = retirement_height(q)? else {
             return Err(Error::Action(
-                "Funding and terminal payments have no exact-height successor. Check the receipt.",
+                "This transaction has no final call height. Check the receipt.",
             ));
         };
         let input = self.current().ok_or(Error::Format)?;

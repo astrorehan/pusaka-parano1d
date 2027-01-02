@@ -11,7 +11,7 @@ import shutil
 import tarfile
 import zipfile
 
-from settlements import ROOT, SEQUENCES, amounts_and_events, check_funding
+from settlements import ROOT, SEQUENCES, amounts_and_events, check_funding, reconcile_returns
 
 DIST = ROOT / "dist"
 TARGETS = {
@@ -19,7 +19,8 @@ TARGETS = {
     "Linux": ("x86_64-unknown-linux-musl", "tar.gz"),
 }
 STATIC = re.compile(
-    r"(?:(?:proof/|downloads/)?index\.html|favicon\.svg|flower\.svg|theme\.js|splash\.css|"
+    r"(?:(?:proof/|downloads/|demo/)?index\.html|favicon\.svg|flower\.svg|theme\.js|splash\.css|"
+    r"social\.png|sitemap\.xml|robots\.txt|"
     r"terraces-(?:tall|wide)\.webp|(?:hero|landing)/(?:landscape-v2/)?[\w.-]+\.webp|"
     r"assets/[\w.-]+\.(?:js|woff2|css|svg|webp)|engine/(?:pusaka_bg\.wasm|worker\.js|pusaka\.js)|"
     r"licenses/(?:web\.md|(?:Pusaka|Geist|Geist-Mono|Fraunces|engine)\.txt)|"
@@ -35,6 +36,7 @@ def digest(path):
 
 def packages(directory):
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    expected = (DIST / "evidence/settlements.json").read_bytes()
     for platform, (target, suffix) in TARGETS.items():
         for tool, exe in TOOLS.items():
             windows = platform == "Windows"
@@ -46,19 +48,25 @@ def packages(directory):
             sha256 = digest(file)
             if checksum.read_text(encoding="ascii").strip() != f"{sha256}  {file.name}":
                 raise ValueError(f"Checksum mismatch for {file.name}")
+            report = f"{prefix}/public/evidence/settlements.json"
             if windows:
                 with zipfile.ZipFile(file) as archive:
                     if archive.testzip() is not None:
                         raise ValueError(f"Bad ZIP {file.name}")
                     entries = archive.namelist()
+                    summary = archive.read(report)
             else:
                 with tarfile.open(file, "r:gz") as archive:
                     if not all(item.isfile() for item in archive):
                         raise ValueError("Links and directories are not allowed.")
                     entries = archive.getnames()
+                    summary = archive.extractfile(report).read()
+            if summary != expected:
+                raise ValueError(f"The report in {file.name} differs from the website.")
             files = {"README.md", "START.txt", exe + (".exe" if windows else ""),
                      "third-party/parano1d/NOTICE", "third-party/parano1d/LICENSE",
-                     f"third-party/{tool}-licenses.txt", "docs/mainnet-preflight.json"}
+                     f"third-party/{tool}-licenses.txt", "docs/mainnet-preflight.json",
+                     "public/evidence/settlements.json"}
             files.update(f"docs/{name}.md" for name in (
                 "CONTRACT", "INTEGRATION", "MAINNET", "PRIOR-WORK", "READER", "SECURITY",
                 "VAULT", "VERIFICATION"))
@@ -82,13 +90,16 @@ def check_report(text):
             raise ValueError("Expected two deposits.")
         for item in report["funding"]:
             check_funding(item)
-    elif set(report) != set(SEQUENCES):
+    elif set(report) - {"prior_returns"} != set(SEQUENCES):
         raise ValueError("Unexpected cases.")
     else:
-        for name, item in report.items():
+        for name in SEQUENCES:
+            item = report[name]
             clean = amounts_and_events(item, name)
             if clean != item:
                 raise ValueError("Do not publish extra fields.")
+        if "prior_returns" in report:
+            reconcile_returns(report)
     if text != json.dumps(report, indent=2) + "\n":
         raise ValueError("Use the summary generator output verbatim.")
 
@@ -112,7 +123,9 @@ def main():
             raise SystemExit(f"Unexpected public file: {rel}")
         files.append(rel)
     check_report((DIST / "evidence/settlements.json").read_text(encoding="ascii"))
-    for name in ("index.html", "downloads/index.html", "proof/index.html", "engine/pusaka_bg.wasm",
+    if digest(DIST / "evidence/settlements.json") != digest(ROOT / "public/evidence/settlements.json"):
+        raise SystemExit("Rebuild the website with the current summary.")
+    for name in ("index.html", "demo/index.html", "downloads/index.html", "proof/index.html", "engine/pusaka_bg.wasm",
                  "licenses/web.md", "licenses/engine.txt", "engine/worker.js", "engine/pusaka.js"):
         if name not in files:
             raise SystemExit(f"Missing public file: {name}")

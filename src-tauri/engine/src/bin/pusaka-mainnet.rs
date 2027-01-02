@@ -50,10 +50,18 @@ enum Command {
         action_index: u32,
         #[arg(long, default_value_t = 200_000)]
         amount_micronoid: u64,
+        /// Require one input and no change at the live one-output fee. Fail if unavailable.
+        #[arg(long)]
+        exact_funding: bool,
         #[arg(long, default_value_t = 60)]
         handover_in: u64,
-        #[arg(long, default_value_t = 75)]
-        idle_blocks: u64,
+        /// Rolling notice only. Inactivity delay after an owner check-in. Default 75.
+        #[arg(long, conflicts_with = "request_window_blocks")]
+        idle_blocks: Option<u64>,
+        /// Fixed notice only. Allow requests for this many blocks from handover.
+        /// No owner check-in. The final request block starts the minimum review.
+        #[arg(long)]
+        request_window_blocks: Option<u32>,
         #[arg(long, default_value_t = 40)]
         review_blocks: u64,
     },
@@ -110,21 +118,30 @@ fn run(cli: Cli) -> Result<Value> {
             recipient_index,
             action_index,
             amount_micronoid,
+            exact_funding,
             handover_in,
             idle_blocks,
+            request_window_blocks,
             review_blocks,
         } => {
             let family = Mainnet::local(family_port.unwrap_or(cli.port))?;
-            let pilot = node.prepare(
+            let idle = idle_blocks.unwrap_or(if request_window_blocks.is_some() {
+                0
+            } else {
+                75
+            });
+            let mut pilot = node.prepare_with_window(
                 &family,
                 recipient_index,
                 action_index,
                 amount_micronoid,
-                [handover_in, idle_blocks, review_blocks],
+                [handover_in, idle, review_blocks],
+                request_window_blocks,
             )?;
+            pilot.exact_funding = exact_funding;
             Case::create(&folder, &pilot)?;
             Ok(
-                json!({"state":"prepared","opening":pilot.initial.address,"terms":pilot.initial.terms,
+                json!({"state":"prepared","opening":pilot.initial.address,"terms":pilot.initial.terms,"exact_funding":pilot.exact_funding,
                 "deposit_micronoid":pilot.deposit_micronoid.to_string(),"sent":false}),
             )
         }

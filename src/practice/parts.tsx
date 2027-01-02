@@ -17,7 +17,8 @@ export function shortAddress(address: string) {
   return address.length > 24 ? `${address.slice(0, 12)}…${address.slice(-6)}` : address
 }
 
-export const blocks = (height: number | string) => Number(height).toLocaleString('en-US')
+export const blocks = (height: number | string) =>
+  (typeof height === 'string' ? BigInt(height) : height).toLocaleString('en-US')
 
 export function saveFile(name: string, base64: string, type: string) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))

@@ -25,8 +25,8 @@ export function HomeScreen() {
         <div className="home-hero__text enter">
           <h1 id="home-title" className="home-hero__title">Your NOID. <span>Their future.</span></h1>
           <p className="home-hero__lead">
-            Get your Parano1d wallet back after a loss. Pass NOID to your family when you are gone. No bank, and no
-            company holding your keys. Practice both now, with no real money.
+            Recover your Parano1d wallet with your owner card and two trusted contacts. Set when your family can claim
+            NOID. Try both here with practice funds.
           </p>
           <div className="home-hero__ctas">
             <ButtonLink to="/recover" size="lg" className="pill-fx btn--gold-shine">
@@ -35,7 +35,7 @@ export function HomeScreen() {
             <ButtonLink href={PROOF_URL} variant="secondary" size="lg" className="pill-fx">Mainnet evidence</ButtonLink>
           </div>
           <ul className="home-facts" aria-label="How it runs">
-            <li>Native Parano1d contracts</li>
+            <li>4 contracts closed on mainnet</li>
             <li>Runs on your device</li>
             <li>No account</li>
           </ul>

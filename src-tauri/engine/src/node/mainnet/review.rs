@@ -144,10 +144,25 @@ impl Mainnet {
                 ));
             }
             let target = pilot.initial.address;
+            let requested_fee = if pilot.exact_funding {
+                health.call_fee_micronoid
+            } else {
+                0
+            };
             let plan: Plan = self
                 .node
                 .0
-                .call("walletPlanSend", json!([target, amount, 0]))?;
+                .call("walletPlanSend", json!([target, amount, requested_fee]))?;
+            if pilot.exact_funding
+                && (plan.input_count != 1
+                    || plan.output_count != 1
+                    || plan.change_micronoid != 0
+                    || plan.fee_micronoid != requested_fee)
+            {
+                return Err(Error::Action(
+                    "Exact funding needs one input equal to the deposit plus the one-output fee.",
+                ));
+            }
             if plan.amount_micronoid != amount
                 || !(1..=1020).contains(&plan.input_count)
                 || plan.output_count != 1 + usize::from(plan.change_micronoid > 0)
@@ -273,18 +288,47 @@ impl Mainnet {
 }
 
 impl Quote {
+    /// The original ABI binds a continuing call to one block. A fixed
+    /// request instead remains valid through the last request block.
+    /// No height alone can establish that an open-ended payment expired.
+    pub(super) fn last_call_height(&self) -> Result<Option<u64>> {
+        let window = self.terms.schedule.fixed_window()?;
+        Ok(match (self.operation, window) {
+            (Operation::Request, Some((last, _))) => Some(last),
+            (Operation::Request | Operation::CheckIn | Operation::Collect, None) => {
+                Some(self.next_height)
+            }
+            _ => None,
+        })
+    }
+
+    pub(super) fn accepts_height(&self, height: u64) -> Result<bool> {
+        Ok(
+            height >= self.next_height
+                && self.last_call_height()?.is_none_or(|last| height <= last),
+        )
+    }
+
     pub fn summary(&self) -> String {
         fn noid(n: u64) -> String {
             format!("{}.{:06} NOID", n / 1_000_000, n % 1_000_000)
         }
-        let effect = match self.operation {
-            Operation::Fund => format!("Debit {} from the active owner, including the fee. Control passes to the action address at block {}.",
+        let window = self.terms.schedule.fixed_window().ok().flatten();
+        let effect = match (self.operation, window) {
+            (Operation::Fund, Some((last, maturity))) => {
+                format!("Debit {} including the fee. The owner can only withdraw before handover. Request from block {} through {last}. Collect from {maturity} after a valid request.",
+                        noid(self.wallet_debit_micronoid),self.terms.schedule.handover_height)
+            }
+            (Operation::Request, Some((last, maturity))) => {
+                format!("Request by block {last}. The action key can cancel before block {maturity}. Collection starts at {maturity}.")
+            }
+            (Operation::Fund, None) => format!("Debit {} from the active owner, including the fee. Control passes to the action address at block {}.",
                 noid(self.wallet_debit_micronoid),self.terms.schedule.handover_height),
-            Operation::CheckIn => "Delay the earliest request. The fixed handover stays in place.".to_owned(),
-            Operation::Request => format!("Start a {}-block review. The action address can cancel before maturity.",self.terms.schedule.review_blocks),
-            Operation::Withdraw | Operation::Cancel | Operation::ReturnReserve =>
+            (Operation::CheckIn, _) => "Delay the earliest request. The fixed handover stays in place.".to_owned(),
+            (Operation::Request, None) => format!("Start a {}-block review. The action address can cancel before maturity.",self.terms.schedule.review_blocks),
+            (Operation::Withdraw | Operation::Cancel | Operation::ReturnReserve, _) =>
                 "Permanently close this deposit and return the remaining funds to the owner.".to_owned(),
-            Operation::Collect => "Pay the fixed recipient. Close the reserve in a separate transaction.".to_owned(),
+            (Operation::Collect, _) => "Pay the fixed recipient. Close the reserve in a separate transaction.".to_owned(),
         };
         let payout = self.payout.map_or_else(
             || "No payout.".to_owned(),
@@ -321,6 +365,7 @@ impl Quote {
                 || self.wallet_debit_micronoid != pilot.deposit_micronoid + self.fee_micronoid
                 || !(1..=1020).contains(&self.input_count)
                 || self.output_count != 1 + usize::from(self.change_micronoid != 0)
+                || (pilot.exact_funding && (self.input_count != 1 || self.change_micronoid != 0))
             {
                 return Err(Error::Format);
             }

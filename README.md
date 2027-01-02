@@ -2,7 +2,9 @@
 
 Pusaka helps a family recover a Parano1d wallet and check who can act on an inheritance contract. Each recipient has a separate deposit, review period and fixed payout address.
 
-[Practice in your browser](https://pusaka.space/#/recover) · [Mainnet evidence](https://pusaka.space/proof/) · [Downloads](https://pusaka.space/downloads/)
+[Try the interactive demo](https://pusaka.space/demo/) · [Practice in your browser](https://pusaka.space/#/recover) · [Mainnet evidence](https://pusaka.space/proof/) · [Downloads](https://pusaka.space/downloads/)
+
+In the demo, one contact is missing and your old backup still opens. Restore the wallet and check which record matches the latest practice snapshot. Then test an incorrect payout address and settle two fixed-window deposits. Each check runs on your device with new practice keys.
 
 **Never send funds to a practice address.** The web app, desktop app and reader cannot request payments. The mainnet pilot can spend real NOID through local Core. The pilot has no independent audit. Keep personal savings out of it.
 
@@ -12,6 +14,7 @@ Pusaka helps a family recover a Parano1d wallet and check who can act on an inhe
 2. Find **Out of date** below the addresses. The wallet is correct, but the old contract record predates a check-in. Select **Load the newer record**.
 3. Open **Check a family card**. Compare a public card with the intended recipient and separately saved contract address. Try the wrong person.
 4. Open **Rehearse a claim**. Compare cancellation before maturity with collection after the review period. The browser runs the Rust rules locally with simulated deposits.
+5. Switch to **Fixed window** and select **Run both cases**. Check the pilot amounts for each recipient. Select **Start again** to try the last permitted block or a missed request.
 
 | Program | Purpose | Guide |
 | --- | --- | --- |
@@ -20,7 +23,34 @@ Pusaka helps a family recover a Parano1d wallet and check who can act on an inhe
 | `pusaka-mainnet` | Review a deposit, check in, request, cancel, collect, close and verify receipts through local Core | [Mainnet pilot](docs/MAINNET.md) |
 | `pusaka-vault` | Make and verify separate recovery cards for an offline pilot wallet | [Offline vault](docs/VAULT.md) |
 
-Two dedicated Core wallets on one computer participated in the pilot. The [initial check](docs/mainnet-preflight.json) exercised both openings without funds. A separate live run confirmed two deposits of 0.2 NOID each. See the [verification report](docs/VERIFICATION.md) for the evidence and its limits.
+## Live pilot
+
+Two dedicated Core wallets on one computer completed four mainnet cases. The owner started with 0.418 NOID for the pilot. Two rolling deposits returned to the owner after the requests missed their inclusion blocks. The owner used the two returns to fund two fixed-window cases.
+
+| Confirmed result | NOID |
+| --- | ---: |
+| Cancellation during review, returned to the owner | 0.1768 |
+| Payment to the fixed recipient | 0.1136 |
+| Reserve returned to the owner | 0.0542 |
+| Network fees for all 11 transactions | 0.0734 |
+| Total accounted for | 0.4180 |
+
+All four contracts closed with zero retained balance. The [public summary](public/evidence/settlements.json) omits personal identifiers. Read the [verification report](docs/VERIFICATION.md) for the test procedure and its limits.
+
+Select **Check the amounts** on the [evidence page](https://pusaka.space/proof/). Pusaka applies the reported fees to two practice contracts in your browser. It checks the payment to each role and the final balance. You need the private receipts to verify the original transactions.
+
+The [release checksums](https://github.com/astrorehan/pusaka-parano1d/blob/main/docs/releases/0.2.0.json) cover all seven archives. Compare the SHA-256 digest of your download before opening it. See the [release instructions](docs/VERIFICATION.md#check-a-download).
+
+## Choosing a schedule
+
+| | Rolling notice | Fixed window |
+| --- | --- | --- |
+| Before handover | The owner can check in or withdraw | The owner can withdraw |
+| Claim deadline | Open after handover and the inactivity delay | Request within a fixed range of blocks |
+| Review | Starts at the actual request block | Ends a fixed number of blocks after the last allowed request block |
+| Inclusion risk | Each continuing call must land in its exact block | A delayed request can still land within the window. A late collection preserves the same payout and reserve |
+
+The family action key can cancel before maturity. The owner has no separate veto after handover. The contract checks blocks and signatures. It cannot verify death or legal entitlement. See the [contract rules](docs/CONTRACT.md).
 
 ## Try it in one command
 
@@ -62,7 +92,7 @@ The folder includes an A4 sheet, separate QR images, public family records and e
 - Rebuild a public contract from a family QR. Confirm the intended recipient and an independently obtained commitment.
 - Check a local node, compare an exact slot and creation ID, request a preview or verify a historical receipt. A disconnected or inactive node cannot establish a spendable balance.
 
-The optional offline test generates and verifies Core authorization proofs for two funding payments and seven contract calls on synthetic inputs. The real pilot uses separate wallets, cases and receipts.
+The optional offline test generates and verifies Core authorization proofs for four funding payments and twelve contract calls on synthetic inputs. The real pilot uses separate wallets, cases and receipts.
 
 ## Run the browser and desktop apps
 

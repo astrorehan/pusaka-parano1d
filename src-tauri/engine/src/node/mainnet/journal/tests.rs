@@ -125,6 +125,10 @@ impl Chain {
             "walletPlanSend" => {
                 assert_eq!(args[0], json!(self.record().address));
                 assert_eq!(args[1], 200000);
+                if args[2] == 5800 && fault == "exact" {
+                    return json!({"amount_micronoid":200000,"fee_micronoid":5800,
+                        "input_count":1,"output_count":1,"total_spend_micronoid":205800,"change_micronoid":0});
+                }
                 json!({"amount_micronoid":200000,"fee_micronoid":if fault=="bad_fee"{31000}else{9000},
                     "input_count":1,"output_count":2,"total_spend_micronoid":209000,"change_micronoid":791000})
             }
@@ -255,11 +259,11 @@ impl Chain {
         self.height = included;
         self.live = step.successor.map(|r| SavedShare {
             snapshot: Snapshot {
-                height,
+                height: included,
                 address: r.address,
                 slot_index: slot,
                 amount_micronoid: step.retained_micronoid,
-                creation_id: height * 10,
+                creation_id: included * 10,
             },
             record: r,
         });
@@ -316,6 +320,11 @@ fn read(stream: &mut TcpStream) -> Option<Value> {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_window(None)
+    }
+
+    fn with_window(window: Option<u32>) -> Self {
+        let idle = if window.is_some() { 0 } else { 25 };
         let socket = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let addr = socket.local_addr().unwrap();
         let initial = crate::contract::Terms {
@@ -324,7 +333,8 @@ impl Fixture {
             action_address: address(3),
             schedule: crate::contract::Schedule {
                 handover_height: 400020,
-                idle_blocks: 25,
+                idle_blocks: idle,
+                request_window_blocks: window,
                 review_blocks: 12,
                 max_fee_micronoid: 30000,
             },
@@ -337,6 +347,7 @@ impl Fixture {
                 genesis: GENESIS.into(),
                 created_at_height: 400000,
                 deposit_micronoid: 200000,
+                exact_funding: false,
                 initial: initial.initial().unwrap(),
             }),
             live: None,
@@ -391,7 +402,9 @@ impl Fixture {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("case");
         let node = Mainnet::local(addr.port()).unwrap();
-        let pilot = node.prepare(&node, 1, 2, 200000, [20, 25, 12]).unwrap();
+        let pilot = node
+            .prepare_with_window(&node, 1, 2, 200000, [20, idle, 12], window)
+            .unwrap();
         Case::create(&root, &pilot).unwrap();
         Self {
             node,
@@ -428,6 +441,88 @@ impl Fixture {
         assert!(self.quote(op).is_err());
         assert_eq!(self.confirm().unwrap()["state"], "confirmed");
     }
+}
+
+#[test]
+fn exact_funding_does_not_fall_back_to_another_wallet_input_plan() {
+    let f = Fixture::new();
+    let mut pilot = f.open().pilot.clone();
+    pilot.exact_funding = true;
+    let root = f._tmp.path().join("exact");
+    Case::create(&root, &pilot).unwrap();
+    let case = Case::open(&root).unwrap();
+    assert!(case.review(&f.node, &f.node, Operation::Fund).is_err());
+    f.fault("exact");
+    let mut quote = case.review(&f.node, &f.node, Operation::Fund).unwrap();
+    assert_eq!(quote.wallet_debit_micronoid, 205800);
+    assert_eq!(quote.change_micronoid, 0);
+    quote.input_count = 2;
+    assert!(quote.validate_against(&pilot, None).is_err());
+    f.change(|s| assert_eq!(s.sent, 0));
+}
+
+#[test]
+fn fixed_window_matches_a_delayed_request_and_collection() {
+    use Operation::*;
+    let f = Fixture::with_window(Some(24));
+    let funding = f.quote(Fund).unwrap();
+    assert!(funding.summary().contains("400043"));
+    assert!(funding.summary().contains("400055"));
+    f.step(Fund);
+    assert!(f.quote(CheckIn).is_err());
+    f.change(|s| {
+        s.height = 400020;
+        s.active = 2;
+        s.fault = "late";
+    });
+    f.step(Request);
+    assert_eq!(
+        f.open().status(&f.node).unwrap()["current"]["next_block"]["collect_from_height"],
+        "400055"
+    );
+    f.change(|s| s.height = 400053);
+    assert!(f.quote(Collect).is_err());
+    assert!(f.quote(Cancel).is_ok());
+    f.change(|s| s.height = 400054);
+    assert!(f.quote(Cancel).is_err());
+    f.step(Collect);
+    f.step(ReturnReserve);
+    f.change(|s| s.height += 17);
+    let report = f.open().report(&f.node, false).unwrap();
+    assert_eq!(report["paid_to_recipient_micronoid"], "125200");
+    assert_eq!(report["returned_to_owner_micronoid"], "54200");
+    assert_eq!(report["fees_micronoid"], "29600");
+}
+
+#[test]
+fn fixed_missed_request_waits_for_window_end_before_retirement() {
+    use Operation::*;
+    let f = Fixture::with_window(Some(24));
+    f.step(Fund);
+    f.change(|s| {
+        s.height = 400020;
+        s.active = 2;
+        s.fault = "missed";
+    });
+    assert!(matches!(f.send(Request), Err(Error::Uncertain)));
+    let p = f.open().status(&f.node).unwrap()["pending"].clone();
+    assert!(p["exact_call_height"].is_null());
+    assert_eq!(p["last_call_height"], "400043");
+    assert_eq!(p["earliest_retirement_height"], "400061");
+    f.change(|s| s.height = 400060);
+    assert!(f.open().retire_expired(&f.node).is_err());
+    f.change(|s| {
+        s.height += 1;
+        s.fault = "";
+    });
+    f.open().retire_expired(&f.node).unwrap();
+    assert!(f.quote(Request).is_err());
+    assert!(f.quote(Collect).is_err());
+    f.step(Cancel);
+    assert_eq!(
+        f.open().audit(&f.node).unwrap()["returned_to_owner_micronoid"],
+        "194200"
+    );
 }
 
 #[test]

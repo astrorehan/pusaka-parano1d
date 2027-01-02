@@ -31,6 +31,7 @@ export interface Identity { index_0: Address; index_1: Address; index_20: Addres
 export interface Schedule {
   handover_height: Decimal
   idle_blocks: Decimal
+  request_window_blocks?: number
   review_blocks: Decimal
   max_fee_micronoid: Decimal
 }
@@ -67,11 +68,13 @@ export interface Call {
   fee_micronoid: Decimal
 }
 export interface Review {
-  stage: 'insufficient_for_fee' | 'owner_control' | 'waiting_for_inactivity' | 'can_request' | 'under_review' | 'can_collect' | 'return_only'
+  stage: 'insufficient_for_fee' | 'owner_control' | 'waiting_for_inactivity' | 'can_request' | 'window_expired' | 'under_review' | 'can_collect' | 'return_only'
   owner: Address
   recipient: Address
   authority: Address
   earliest_request_height: Decimal | null
+  last_request_height?: Decimal
+  scheduled_collection_height?: Decimal
   request_height: Decimal | null
   collect_from_height: Decimal | null
   action_key_can_return_to_owner: boolean
@@ -123,6 +126,8 @@ export interface PublicInspection {
   request_pending: boolean
   threshold: Decimal
   earliest_request_height: Decimal | null
+  last_request_height: Decimal | null
+  scheduled_collection_height: Decimal | null
   collect_from_height: Decimal | null
   reserve_micronoid: Decimal
   action_key_can_cancel_during_review: true

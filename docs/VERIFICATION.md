@@ -6,11 +6,33 @@ Checks ran on 1 and 2 January 2027 with Rust 1.99.1, Node.js 24 and Parano1d Cor
 
 The [preflight report](mainnet-preflight.json) records an earlier common tip. Both Windows profiles had active ABI 3 runtimes. The owner prepared two distinct 200000 microNOID cases. The family node watched and read back both public openings. This preflight estimated a wallet debit of 418000 microNOID and fees of 56000. It submitted zero transactions.
 
-The subsequent live test confirmed two separate deposits of 200000 microNOID each. On Windows, the desktop app checked a funded family QR with both profiles. Each found the same commitment, live slot, creation ID and amount. The profiles are on one host. They do not provide independent third-party attestation.
+### Mainnet results
 
-The [public report](https://pusaka.space/proof/) lists only checked milestones. The funding debit was 0.418 NOID, including 0.018 NOID in fees. A funding record establishes the initial deposits only. It gives no live balance. During the pilot, some calls reached both mempools and missed the one block required by their successor. The pilot archived expired intents after the finality and input checks. A missed call does not count as a successful step.
+The owner dedicated 418000 microNOID to the test. Both synchronized Core profiles verified each receipt. They ran on one computer. They do not provide independent third-party attestation.
 
-The operator can reproduce the summary with `python scripts/settlements.py BINARY CANCEL_FOLDER PAYOUT_FOLDER --funding-only`. The tool compares the two profiles and rejects duplicate deposits. It accepts only receipts with at least 18 confirmations. Omit `--funding-only` to require complete, closed journals. It checks conservation in integer microNOID. The site includes no case paths, addresses, transaction IDs, block heights or raw receipt data. These limits reduce linkability. Public amounts and event sequences can still give clues.
+1. Two rolling deposits of 200000 each cost 9000 each to fund. Some calls reached both mempools and missed the single block required by their successor. After waiting for finality, the client checked the original inputs and archived the expired intents. A missed call counts as no payment. The family action keys closed the unrequested deposits. Each returned 194200 to the owner.
+2. Each returned output funded a new deposit of 188400 with a fee of 5800. Core used one input and one output for each deposit. The operator checked both input slots against the two earlier returns. These cases used a 48-block request window and a minimum review of 24 blocks.
+3. In the first fixed case, the request arrived one block after the quote. The family canceled during review. The owner received 176800.
+4. In the second fixed case, the request arrived two blocks after the quote. Collection after maturity paid 113600 to the fixed recipient and retained 60000. Closing the reserve paid 54200 to the owner.
+
+The four cases used 11 confirmed transactions. The combined fees were 73400 microNOID. The final check was `176800 + 113600 + 54200 + 73400 = 418000`. The two intermediate returns were spent once each. All four contracts closed with zero retained balance. Exchange fees are outside this calculation.
+
+The Windows app compared a family QR with both profiles. Each found the same commitment, live slot, creation ID and amount. After a request, both profiles correctly marked the first card as stale. Both matched its successor and displayed the pending review. After closure, the app checked seven historical family cards with each profile. None showed a live balance.
+
+### Check the evidence
+
+The [public report](https://pusaka.space/proof/) summarizes the results. The JSON gives integer microNOID as decimal text. The page uses NOID. The public files contain no case paths, wallet addresses, transaction IDs, block heights or raw receipts for the funded cases. Public amounts and event sequences can still give clues. The operator keeps the original receipts for independent checks.
+
+Select **Check the amounts** to repeat the two fixed-window cases with the browser engine. It uses fresh practice addresses and example blocks. The [replay](../src/engine/replay.ts) applies the five reported call fees and checks each payout, recipient role, remaining deposit and closing balance. It checks the two funding fees and earlier returns separately. Try `node --test tests/wasm.test.mjs` to see how a changed amount or a reversal of owner and recipient totals fails this check.
+
+On a trusted machine with both synchronized profiles, the operator can run the following checks. Supply the four original private case folders. The tool compares both nodes, requires at least 18 confirmations per closing transaction, rejects duplicate deposits and checks conservation. If the tip changes, the tool can repeat a read up to two times. It has no submission command.
+
+```sh
+python scripts/settlements.py BINARY FIXED_CANCEL FIXED_PAYOUT --prior-returns FIRST_RETURN SECOND_RETURN --output checked.json
+python scripts/test_release.py
+```
+
+The `--funding-only` mode accepts two cases. It verifies the original deposits only. It cannot replace an existing settlement summary. Use the [mainnet guide](MAINNET.md) to run a separate pilot with your own wallets.
 
 Run the [two-profile check](../scripts/check_mainnet.py) after the [setup steps](MAINNET.md). The script needs separate wallets, matching fresh tips, and family address indices 1 through 4. Omit `--watch` to skip writing public terms to the family node.
 
@@ -18,7 +40,7 @@ Run the [two-profile check](../scripts/check_mainnet.py) after the [setup steps]
 python scripts/check_mainnet.py src-tauri/target/release/pusaka-mainnet --watch
 ```
 
-Seven loopback tests exercise funding, calls, cancellation, withdrawal, reserve closing, delayed inclusion, dropped replies, known rejections, journal locks, stale tips, reused slots, receipt reconciliation and report redaction. They use real ABI 3 pages and logical transaction IDs. The node replies, chain state and receipt proof decisions in those tests are synthetic.
+Ten loopback tests exercise funding, exact-input checks, both schedules, cancellation, withdrawal, reserve closing, delayed inclusion, dropped replies, known rejections, journal locks, stale tips, reused slots, receipt reconciliation and report redaction. They use real ABI 3 pages and logical transaction IDs. The node replies, chain state and receipt proof decisions in those tests are synthetic.
 
 Two vault tests check the Core file format, exclusive writes, role thresholds, format separation and restoration. The isolated Linux check also started an unmodified Core daemon with a wallet restored from the owner card and contacts 1 and 3. The restored addresses matched the public fixture at indices 0, 1 and 20.
 
@@ -28,7 +50,7 @@ Two vault tests check the Core file format, exclusive writes, role thresholds, f
 | --- | --- | --- |
 | Core transaction rules | Native builders and admission checks accepted valid calls and rejected early payouts, wrong recipients, excess fees and late cancellations | Synthetic slots and inclusion heights |
 | Independent rule model | Z3 checked both example programs. Each had four feasible branches. The acceptance rule and both next counters matched the decision table | Integer instruction model for the supplied schedules and recipients |
-| Wallet proofs | Core verified nine encoded authorizations. Two funding payments and seven calls covered the V3 and V4 test paths | Synthetic inputs. No mined block or confirmed payment |
+| Wallet proofs | Core verified 16 encoded authorizations. Four funding payments and 12 calls covered the V3 and V4 test paths | Synthetic inputs. No mined block or confirmed payment |
 | Isolated Core RPC | Four disposable profiles. The owner and restored wallet matched three addresses. Two family profiles checked original and updated terms after the owner node stopped | Zero peers and zero funded instances. Activation at 210537. Local tip at 0 |
 | Recovery | All 16 subsets of four cards followed the required policy. Mixed kits, duplicate contacts and altered ciphertext failed | A complete old kit remains usable |
 | Independent formats | The Python reference recovered the wrapping key with every contact pair. AES-GCM authenticated both wallet and contract record | An interoperability check only |
@@ -38,7 +60,9 @@ Two vault tests check the Core file format, exclusive writes, role thresholds, f
 | Desktop | The Windows release restored a practice wallet. It read node health, fee estimates and a funded family card on both nodes | The desktop app cannot approve spending |
 | Browser | Headless Chromium completed recovery, an old record check, card replacement, recipient checks and both simulated claim paths at widths 390 and 1366 | Viewport tests on a single machine. No physical phone test |
 
-The example has six ordinary rehearsal events. The separate proof test uses two independent cases with different handover heights. Its seven contract proofs include a check-in in both cases.
+The rolling exercise has six events. The fixed exercise has five events. In [fixed-window practice](https://pusaka.space/#/claim?notice=fixed), select **Run both cases**. The two deposits total 0.3768 NOID. The five calls pay 0.3446 in total and cost 0.0322 in fees. Adding 0.0116 for funding and 0.0296 for the earlier cases gives the full 0.0734 in network fees. The heights and addresses are examples.
+
+The separate proof test uses four cases. It verifies the same signed fixed-window request both at the first and at the last permitted block. It also checks a collection three blocks after the quoted height.
 
 ## Run the normal checks
 
@@ -70,7 +94,7 @@ node scripts/check_site.mjs
 python scripts/test_release.py
 ```
 
-On Windows, run `npm run desktop:build -- --ci` and `node scripts/check_desktop.mjs`. Add `--nodes` to inspect both running pilot nodes. Add `--card CASE_FOLDER` only when the private folder contains a confirmed original deposit and its exported `family-funded.png`. The check reads public terms from that case. It sends no transaction.
+On Windows, run `npm run desktop:build -- --ci` and `node scripts/check_desktop.mjs`. Add `--nodes` to inspect both running pilot nodes. Add `--card CASE_FOLDER` to check a confirmed live deposit and its exported `family-funded.png`. For a fixed-window case under review, add `--during-review`. This also requires the successor card `family-review.png`. The test checks that the first card is stale and that the successor matches on both profiles. After closure, replace `--during-review` with `--closed` to test the historical cards, including `family-reserve.png` for a completed payout. The test sends no transaction.
 
 To rebuild the browser module, install the tested Rust toolchain and the matching CLI. The build includes the generated module, JavaScript bindings and Rust notices so a normal web build needs no Rust installation.
 
@@ -91,7 +115,7 @@ cargo test --locked --release --manifest-path src-tauri/Cargo.toml -p pusaka-eng
 The [test](../src-tauri/engine/src/recovery/authorization.rs) creates a fresh wallet. It discards the original kit after scanning three cards. It uses the recovered owner and independent action wallets to authorize synthetic transactions. It encodes and decodes Core's payment and object intents, then calls the official verifier.
 
 - V3 checks a funding payment, check-in, request and cancellation.
-- V4 checks a funding payment, check-in, request, collection and reserve return.
+- V4 checks a rolling deposit, check-in, request, collection and reserve return. It also covers two fixed-window deposits, a cancellation during review and a delayed payout with a final reserve return.
 
 Only the test invokes the linked prover directly. It writes no secret, intent or proof to disk. This check needs no node, H10 pack or real NOID. A successful proof cannot establish that the synthetic input ever existed on a chain. The mainnet CLI delegates wallet authorization to Core.
 
@@ -142,6 +166,22 @@ When the maintainer supplies a compatible, authenticated isolated fixture, verif
 5. Verify receipts on an independent node. Query current State again. Reconcile recipient balances, owner returns and actual funding and call fees.
 6. Test a changed tip, a missed successor, late actions and a partial failure. Retain sanitized evidence before describing any transaction as confirmed.
 
+## Check a download
+
+Choose a package on the [downloads page](https://pusaka.space/downloads/). Find the same file name in the [0.2.0 release list on GitHub](https://github.com/astrorehan/pusaka-parano1d/blob/main/docs/releases/0.2.0.json). Compare the complete SHA-256 digest. Stop if the name, size or digest differs. The archives are unsigned. An exact match establishes agreement with the published list. It does not establish who built the program or whether the program is safe.
+
+In Windows PowerShell, use the full path to the archive.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\pusaka-desktop-0.2.0-x86_64-pc-windows-gnu.zip
+```
+
+On Linux, run the following command in the download directory.
+
+```sh
+sha256sum pusaka-reader-0.2.0-x86_64-unknown-linux-musl.tar.gz
+```
+
 ## Package a standalone reader or pilot
 
 ```sh
@@ -151,6 +191,31 @@ python scripts/package_reader.py --kind vault --output ../vault-release
 ```
 
 The packaging script builds the locked binary, includes the guides and third-party notices and writes an adjacent SHA-256 file. Use a new output location for each build. For cross-compilation, supply `--target x86_64-unknown-linux-musl` and set the appropriate Cargo linker. Archives contain no kit or node data. They are unsigned.
+
+### Prepare the complete site
+
+The full build uses a Windows x64 GNU host, Python 3.11 or later and the prerequisites above. Run the following commands at the repository root. Use new output paths outside the repository. The first command builds the desktop app and the web files. Keep the checked public summary in the source tree.
+
+```powershell
+python scripts/package_reader.py --kind desktop --output ../packages
+rustup target add x86_64-unknown-linux-musl
+$env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER = 'rust-lld'
+foreach ($tool in 'reader','mainnet','vault') {
+    python scripts/package_reader.py --kind $tool --output ../packages
+    python scripts/package_reader.py --kind $tool --target x86_64-unknown-linux-musl --output ../packages
+}
+python scripts/stage_site.py ../packages ../site
+$env:SITE_DIR = '../site'
+node scripts/check_site.mjs
+```
+
+The staging script checks every file name, archive and checksum. It rejects private fields and unbalanced payments. Review the output and the generated `downloads/manifest.json`. Publish the manifest in the source repository for that release. Deploy only the staged directory. Verify a deployed copy against the same directory and rerun the browser test with `SITE_ORIGIN` set to its HTTPS origin.
+
+```powershell
+python scripts/verify_deployment.py https://pusaka.space ../site
+$env:SITE_ORIGIN = 'https://pusaka.space'
+node scripts/check_site.mjs
+```
 
 ## Dependency review
 

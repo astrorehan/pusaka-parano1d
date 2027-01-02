@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 import zipfile
 
+from stage_site import check_report
+
 ROOT = Path(__file__).resolve().parents[1]
 TAURI = ROOT / "src-tauri"
 
@@ -96,6 +98,9 @@ def main():
             raise SystemExit("Unexpected CLI entry point.")
     docs = {f"docs/{file.name}": file for file in sorted((ROOT / "docs").glob("*.md"))}
     docs["docs/mainnet-preflight.json"] = ROOT / "docs" / "mainnet-preflight.json"
+    summary = "public/evidence/settlements.json"
+    check_report((ROOT / summary).read_text(encoding="ascii"))
+    docs[summary] = ROOT / summary
     files = {executable: binary, "README.md": ROOT / "README.md", **docs}
     if desktop:
         loader = binary.with_name("WebView2Loader.dll")

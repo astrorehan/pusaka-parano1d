@@ -30,6 +30,7 @@ pub enum Stage {
     OwnerControl,
     WaitingForInactivity,
     CanRequest,
+    WindowExpired,
     UnderReview,
     CanCollect,
     ReturnOnly,
@@ -42,6 +43,10 @@ pub struct Review {
     pub owner: PublicAddress,
     pub recipient: PublicAddress,
     pub earliest_request_height: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_request_height: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheduled_collection_height: Option<String>,
     pub request_height: Option<String>,
     /// Only populated for a pending request.
     pub collect_from_height: Option<String>,
@@ -115,7 +120,10 @@ impl Record {
         let [threshold, pending] = unpack_state(opening.state);
         let s = self.terms.schedule;
         let reserve = s.reserve()?;
-        let earliest = if pending == 1 {
+        let window = s.fixed_window()?;
+        let earliest = if window.is_some() {
+            s.handover_height
+        } else if pending == 1 {
             threshold - s.review_blocks
         } else {
             threshold.max(s.handover_height)
@@ -127,7 +135,13 @@ impl Record {
                 "The snapshot cannot support this pending request.",
             ));
         }
-        if pending == 0 && threshold != 0 {
+        if pending == 0 && threshold != 0 && window.is_some() {
+            if state.height < threshold || state.amount_micronoid != reserve {
+                return Err(Error::Invalid(
+                    "Check the fixed-window reserve and the collection block.",
+                ));
+            }
+        } else if pending == 0 && threshold != 0 {
             // A threshold must be reachable from a past check-in or collection.
             let activity = threshold
                 .checked_sub(s.idle_blocks)
@@ -151,6 +165,8 @@ impl Record {
             } else {
                 Stage::UnderReview
             }
+        } else if threshold == 0 && window.is_some_and(|(last, _)| height > last) {
+            Stage::WindowExpired
         } else if state.amount_micronoid <= reserve + s.max_fee_micronoid + CALL_FLOOR {
             Stage::ReturnOnly
         } else if height < earliest {
@@ -168,7 +184,11 @@ impl Record {
                 Stage::OwnerControl | Stage::CanRequest | Stage::WaitingForInactivity
             )
             .then(|| earliest.to_string()),
-            request_height: (pending == 1).then(|| earliest.to_string()),
+            last_request_height: window.map(|(last, _)| last.to_string()),
+            scheduled_collection_height: window.map(|(_, maturity)| maturity.to_string()),
+            // For a fixed window the counters encode maturity, not the
+            // inclusion block. Only a receipt establishes when it was requested.
+            request_height: (pending == 1 && window.is_none()).then(|| earliest.to_string()),
             collect_from_height: (pending == 1).then(|| threshold.to_string()),
             action_key_can_return_to_owner: height >= s.handover_height
                 && !matches!(stage, Stage::InsufficientForFee | Stage::CanCollect),
@@ -218,6 +238,14 @@ impl Record {
         use Stage::*;
         let fee = call.fee_micronoid;
         let s = self.terms.schedule;
+        if s.request_window_blocks.is_some()
+            && review.stage == OwnerControl
+            && !matches!(call.action, Withdraw)
+        {
+            return Err(Error::Action(
+                "Before a fixed window the owner can only withdraw.",
+            ));
+        }
         let pays_second_output = matches!(call.action, OwnerPayment { .. } | Collect);
         let floor = if pays_second_output {
             PAYMENT_FLOOR
@@ -248,7 +276,7 @@ impl Record {
             ) if amount_micronoid > 0 => (false, Some((destination, amount_micronoid))),
             (OwnerControl, Withdraw)
             | (UnderReview, Cancel)
-            | (WaitingForInactivity | CanRequest, Cancel)
+            | (WaitingForInactivity | CanRequest | WindowExpired, Cancel)
             | (ReturnOnly, ReturnReserve) => (true, None),
             (CanRequest, Request) => {
                 if after_fee <= review.reserve_micronoid + s.max_fee_micronoid {

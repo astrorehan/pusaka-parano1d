@@ -37,11 +37,17 @@ def check(record, exported):
     schedule = terms["schedule"]
     h, idle, wait, cap = (int(schedule[k]) for k in (
         "handover_height", "idle_blocks", "review_blocks", "max_fee_micronoid"))
+    window = schedule.get("request_window_blocks")
+    if window is not None:
+        require(2 <= window <= 2**32 - 1 and idle == 0, "Invalid fixed window.")
+        last = h + window - 1
+        due = last + wait
+        require(due <= MAX, "Invalid collection block.")
     required = {
         "claim_authority": terms["owner"], "recovery_authority": terms["action_address"],
         "claim_recipient": terms["owner"], "recovery_recipient": terms["owner"],
         "deadline_height": h, "max_fee_micronoid": cap, "min_retained_micronoid": 2 * cap,
-        "max_payout_micronoid": MAX, "claim_can_continue": True, "claim_can_close": True,
+        "max_payout_micronoid": MAX, "claim_can_continue": window is None, "claim_can_close": True,
         "recovery_can_continue": True, "recovery_can_close": True, "unrestricted_payout_recipient": True,
     }
     require(all(policy[name] == value for name, value in required.items()), "Unexpected spending policy.")
@@ -105,10 +111,21 @@ def check(record, exported):
     accepted = And(*valid)
     expected_threshold = If(before, height + idle, If(closing, prior, height + wait))
     expected_flag = If(Or(before, closing), bit(pending), bit(Not(pending)))
+    owner = And(before, Not(pending), Not(closing))
+    if window is not None:
+        # Include the policy bit that denies owner continuation, independently
+        # of the program. The last possible request still gets the full wait.
+        accepted = And(accepted, Implies(before, closing))
+        owner = And(before, Not(pending), closing)
+        request = And(request, height <= last)
+        expected = If(before, closing, If(closing, Not(mature), Or(request, collect)))
+        expected_threshold = If(closing, prior, due)
+        require(solver.check(accepted, Not(before), Not(closing), request, due - height < wait)
+                == unsat, "A late request could shorten the review.")
 
     # A proof must have feasible examples. Empty success sets are errors.
     for label, case in {
-        "owner": And(before, Not(pending), Not(closing)),
+        "owner": owner,
         "request": And(Not(before), Not(closing), request),
         "cancellation": And(Not(before), closing, pending, height < prior),
         "collection": And(Not(before), Not(closing), collect),
@@ -120,7 +137,8 @@ def check(record, exported):
         "pending flag": And(accepted, values["state1"] != expected_flag),
     }.items():
         require(solver.check(violation) == unsat, f"Failed or inconclusive rule check: {label}")
-    print("PASS: four feasible branches, acceptance, next threshold and pending flag.")
+    kind = "fixed window" if window is not None else "rolling notice"
+    print(f"PASS ({kind}). Four feasible branches, acceptance, next threshold and pending flag.")
 
 
 def main():

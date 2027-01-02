@@ -3,6 +3,7 @@
 
 .pw-app .ds-intro h1 { max-width: 20ch; }
 .pr-round { min-width: 0; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .pr-results { display: grid; gap: 16px; align-content: start; }
 .pr-loading { min-height: 340px; justify-content: center; }
 .pr-loading .logo { margin-bottom: 14px; }

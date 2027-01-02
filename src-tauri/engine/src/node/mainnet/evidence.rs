@@ -158,10 +158,9 @@ impl Mainnet {
         if checked.txid != txid
             || hex::encode(hash.0) != txid
             || q.expected_txid.as_deref() != Some(txid)
-            // A close has no height-derived successor. It can be included
-            // later if authority, branch, outputs and native rules still match.
-            || height < q.next_height
-            || (height != q.next_height && q.next_opening.is_some())
+            // A delayed call must preserve every reviewed output and still
+            // pass native execution at the actual inclusion height.
+            || !q.accepts_height(height)?
             || spent.slot_index != input.snapshot.slot_index
             || spent.creation_id != input.snapshot.creation_id
             || spent.amount != input.snapshot.amount_micronoid

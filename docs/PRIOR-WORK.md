@@ -16,6 +16,8 @@ The new Rust workspace member turns the experiments into an integrated reader. I
 
 The pilot adds separate mainnet and offline vault binaries. New work includes wallet role checks, fresh schedules, interactive transaction review, a case journal, receipt verification and recovery into an empty Core data directory. A two-node mainnet check validated public terms without funding. The isolated Core check also opened a wallet restored from disposable cards.
 
+The live pilot exposed an inclusion timing problem with the rolling schedule. Pusaka now supports a fixed request window, delayed inclusion checks, exact funding from one input and a private receipt comparison across both profiles. The [verification report](VERIFICATION.md) covers four closed contracts. The interactive demo uses the reported amounts with practice addresses and example blocks.
+
 Use the command below to inspect the difference from the initial shell.
 
 ```sh

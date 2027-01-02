@@ -42,6 +42,16 @@
 .rs dt { font-size: 15px; color:var(--text-muted); }
 .rs dd { margin:0; font-weight: 550; }
 .rs dl .rs-row { margin-top: 9px; }
+.rs-totals { background: var(--surface-2); padding: clamp(20px, 3vw, 30px); margin: 22px 0; border-radius: 22px; }
+.rs-totals dl { display: flex; flex-wrap: wrap; gap: 22px; }
+.rs-totals dl > div { flex: 1 1 215px; display: flex; flex-direction: column; justify-content: space-between; }
+.rs-totals dd { font: 500 clamp(29px, 3.2vw, 42px) var(--font-heading); margin-top: 4px; letter-spacing: -.04em; }
+.rs-totals small { font: 500 14px var(--font-mono); letter-spacing: .02em; }
+.rs-totals p { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; max-width: 92ch; }
+.rs-replay { display: flex; gap: 12px 22px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+.rs-replay .rs-note { flex: 1 1 310px; }
+.rs-replay strong { color: var(--text); font-weight: 600; }
+.rs-replay button:disabled { cursor: wait; }
 .rs-explain { max-width: 70ch; }
 .rs-explain p { margin: 12px 0; }
 @media(max-width:760px){

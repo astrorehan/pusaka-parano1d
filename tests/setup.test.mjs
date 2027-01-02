@@ -8,6 +8,8 @@ const config = JSON.parse(read('src-tauri/tauri.conf.json'))
 test('desktop and frontend use the same project version', () => {
   assert.equal(config.version, JSON.parse(read('package.json')).version)
   assert.ok(read('src-tauri/Cargo.toml').includes(`version = "${config.version}"`))
+  assert.ok(read('src-tauri/engine/Cargo.toml').includes(`version = "${config.version}"`))
+  assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, config.version)
 })
 
 test('development uses loopback and the packaged app uses bundled files', () => {

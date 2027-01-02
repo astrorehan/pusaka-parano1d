@@ -2,8 +2,13 @@ import { createHashRouter, redirect } from 'react-router-dom'
 import { ButtonLink } from './components/Button'
 import { desktop } from './lib/env'
 
+// The shareable demo has its own metadata. Enter the regular practice router
+// without a network redirect, so links and reloads work on any static host.
+if (!desktop && /^\/demo\/(index\.html)?$/.test(location.pathname)) {
+  history.replaceState(null, '', '/#/demo')
+}
+
 // Hash routes work on any static host and inside the desktop app without rewrite rules.
-// They also leave /proof/ and /downloads/ free for the separate website pages.
 const FirstLoad = () => null
 
 function Problem() {
@@ -23,6 +28,7 @@ export const router = createHashRouter([
     ErrorBoundary: Problem,
     children: [
       { path: 'start', handle: { title: 'Practice' }, lazy: async () => ({ Component: (await import('./practice/StartScreen')).StartScreen }) },
+      { path: 'demo', handle: { title: 'Quick demo' }, lazy: async () => ({ Component: (await import('./practice/DemoScreen')).DemoScreen }) },
       { path: 'recover', handle: { title: 'Recover a wallet' }, lazy: async () => ({ Component: (await import('./practice/RecoverScreen')).RecoverScreen }) },
       { path: 'family', handle: { title: 'Check a family card' }, lazy: async () => ({ Component: (await import('./practice/FamilyScreen')).FamilyScreen }) },
       { path: 'claim', handle: { title: 'Rehearse a claim' }, lazy: async () => ({ Component: (await import('./practice/ClaimScreen')).ClaimScreen }) },

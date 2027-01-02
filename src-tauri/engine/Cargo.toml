@@ -1,13 +1,13 @@
 [package]
 name = "pusaka-engine"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 publish = false
 description = "Local recovery and inheritance rehearsals for Parano1d"
 default-run = "pusaka"
 
 [lib]
-crate-type = ["rlib","cdylib"]
+crate-type = ["rlib", "cdylib"]
 
 [features]
 proof-check = ["dep:noid_gkr"]

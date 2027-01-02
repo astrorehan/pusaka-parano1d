@@ -8,7 +8,7 @@ Pusaka compiles one [ABI 3 opening](https://docs.parano1d.org/contracts/core) pe
 
 | Role | Before handover | From handover onward |
 | --- | --- | --- |
-| Owner address | Can continue, pay a destination or withdraw | Receives cancellations and the remaining reserve |
+| Owner address | Can withdraw. Rolling notice also permits check-ins and payments | Receives cancellations and the remaining reserve |
 | Per-share action address | Has no branch authority | Can request, close before maturity or collect for the fixed recipient |
 | Recipient address | Receives its own public terms | Receives the required payout output |
 | Recovery contact | Holds a wallet recovery share | Has no contract role from holding that card |
@@ -43,7 +43,25 @@ Core 2.1 uses a low-occupancy minimum of 5800 microNOID for one input and one ou
 
 Every call is independent. A payment outside this share never resets its counter. A failed update to one share has no effect on any other share.
 
-### Worked example
+### Fixed request window
+
+For a new deposit, the owner can select a fixed request window. This option uses the same ABI and a different schedule. Its opening and contract address differ from the rolling schedule. An existing deposit always keeps its original rules.
+
+Let H be the handover block, N the number of request blocks and W the minimum review period. The last request block is L = H + N − 1. The first collection block is M = L + W. Both endpoints are inclusive.
+
+| Time | Action |
+| --- | --- |
+| Before H | The owner can withdraw the entire deposit less the fee. The owner cannot check in or pay a second output. |
+| H through L | The family action key can open one request or return the deposit to the owner. |
+| After L with no request | The family action key can only return the deposit to the owner. A late request fails. |
+| Pending before M | The action key can cancel and return the deposit. No second request can extend the review. |
+| Pending from M | The action key must collect for the fixed recipient. After collection it returns the remaining reserve to the owner. |
+
+The program commits to the same successor throughout the request window. A request records the counters `[M, 1]`. Collection records `[M, 0]`. An early request waits longer than W blocks. Even the last allowed request waits W blocks. The family needs to monitor the schedule. A missed deadline does not move funds automatically.
+
+In the fixed program, the policy disables owner continuation. The program removes the check-in instruction, checks L when opening a request, and writes the constant M instead of adding W to the inclusion height. The other payout constraints still apply. Core checks the actual inclusion block, branch, inputs and outputs. A transaction can still expire at the network epoch boundary.
+
+### Worked example for rolling notice
 
 The default exercise uses H = 240000, I = 100, W = 40 and F = 30000 microNOID. These are example parameters. The actual fee for each simulated call is 10000 microNOID.
 
@@ -58,7 +76,23 @@ The default exercise uses H = 240000, I = 100, W = 40 and F = 30000 microNOID. T
 
 At block 240140 the first cancellation would fail. The second request starts a full 40-block review even though it arrives 250 blocks after handover.
 
+### Worked example for the fixed window
+
+The [interactive demo](https://pusaka.space/demo/) uses two simulated deposits of 188400 microNOID each. Both use the schedule from the pilot with example block heights. H is 240000, N is 48 and W is 24. The last allowed request block is 240047. The first allowed collection block is 240071.
+
+| Example block | Share | Action | Fee in NOID | Paid in NOID | Remaining in NOID |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 240004 | 1 | Request | 0.0058 | 0 | 0.1826 |
+| 240047 | 2 | Request on the last block | 0.0058 | 0 | 0.1826 |
+| 240070 | 1 | Cancel to owner | 0.0058 | 0.1768 | 0 |
+| 240074 | 2 | Collect for recipient | 0.009 | 0.1136 | 0.06 |
+| 240076 | 2 | Return reserve to owner | 0.0058 | 0.0542 | 0 |
+
+The real deposits each cost another 0.0058 NOID to fund. The example shows the amounts and tests the schedule boundaries. The original request blocks remain private.
+
 ## What the 16 instructions enforce
+
+The following instruction numbers describe rolling notice. The fixed program moves instructions 2 through 12 forward one position. It uses instruction 12 to check the request cutoff and instruction 16 to write the fixed collection block.
 
 1. Instruction 1 records owner activity before H.
 2. Instructions 2 through 4 compare the current height with the threshold and the pending flag. A payout is mandatory exactly when a pending request has matured.

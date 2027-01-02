@@ -25,6 +25,9 @@ pub struct Schedule {
     pub handover_height: u64,
     #[serde(with = "decimal")]
     pub idle_blocks: u64,
+    /// A fixed window replaces inactivity updates. Existing schedules omit this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_window_blocks: Option<u32>,
     #[serde(with = "decimal")]
     pub review_blocks: u64,
     #[serde(with = "decimal")]
@@ -32,9 +35,32 @@ pub struct Schedule {
 }
 
 impl Schedule {
+    /// Last permitted request block and earliest collection block, both inclusive.
+    pub fn fixed_window(&self) -> Result<Option<(u64, u64)>> {
+        let Some(width) = self.request_window_blocks else {
+            return Ok(None);
+        };
+        if width < 2 || self.idle_blocks != 0 {
+            return Err(Error::Invalid(
+                "A fixed window needs at least two blocks and no inactivity delay.",
+            ));
+        }
+        let last = self
+            .handover_height
+            .checked_add(u64::from(width) - 1)
+            .ok_or(Error::Overflow)?;
+        let maturity = last
+            .checked_add(self.review_blocks)
+            .ok_or(Error::Overflow)?;
+        Ok(Some((last, maturity)))
+    }
+
     pub fn validate(&self) -> Result<()> {
-        if self.handover_height == 0 || self.idle_blocks == 0 || self.review_blocks < 2 {
-            return Err(Error::Invalid("Set a handover height and an inactivity delay. Allow at least two blocks for review."));
+        if self.handover_height == 0
+            || self.review_blocks < 2
+            || (self.fixed_window()?.is_none() && self.idle_blocks == 0)
+        {
+            return Err(Error::Invalid("Set a handover height and a request schedule. Allow at least two blocks for review."));
         }
         // A v2.1 one-input, two-output payment costs at least 9,000 microNOID
         // at low occupancy. The live fee may be higher.
@@ -123,7 +149,7 @@ impl Terms {
 
         // State0 is the next threshold. State1 is 0 for idle, 1 for pending.
         // Scratch registers start at 0. The array length must match Core.
-        opening.program = [
+        let mut program = [
             I::new(Add, R::State0, O::Height, O::Immediate, s.idle_blocks).when(before),
             // A pending, mature request requires payout, even on an attempted close.
             I::new(LessThan, R::Scratch1, O::Height, O::State0, 0).when(after),
@@ -151,8 +177,20 @@ impl Terms {
             I::new(AssertLessOrEqual, R::State0, O::State0, O::Height, 0).when(flag),
             I::new(Equal, R::State1, O::State1, O::Zero, 0).when(flag),
             I::new(Add, R::State0, O::Height, O::Immediate, s.review_blocks).when(flag),
-        ]
-        .map(I::to_fields);
+        ];
+        if let Some((last, maturity)) = s.fixed_window()? {
+            // Fixed windows allow withdrawal only before handover. Replace
+            // the old check-in instruction with a cutoff check just after
+            // Scratch1 has identified a request. Keep all payout checks.
+            opening.rules.modes &= !policy::CLAIM_CONTINUE;
+            program[..12].rotate_left(1);
+            program[11] = I::new(AssertLessOrEqual, R::State0, O::Height, O::Immediate, last)
+                .when(requesting);
+            // No inclusion height in the successor. A transaction can survive
+            // a delayed block, but cannot shorten the minimum review.
+            program[15] = I::new(Add, R::State0, O::Zero, O::Immediate, maturity).when(flag);
+        }
+        opening.program = program.map(I::to_fields);
         opening.validate()?;
         Ok(opening)
     }
@@ -219,16 +257,23 @@ impl Record {
         let [threshold, pending] = unpack_state(native.state);
         let s = self.terms.schedule;
         let base = self.terms.opening()?;
-        let owner_update = threshold
-            .checked_sub(s.idle_blocks)
-            .is_some_and(|h| h < s.handover_height);
-        let after_collection = threshold >= s.handover_height + 2 * s.review_blocks;
+        let valid_counters = if let Some((_, maturity)) = s.fixed_window()? {
+            (threshold == 0 && pending == 0) || (threshold == maturity && pending <= 1)
+        } else {
+            let owner_update = threshold
+                .checked_sub(s.idle_blocks)
+                .is_some_and(|h| h < s.handover_height);
+            let after_collection = threshold >= s.handover_height + 2 * s.review_blocks;
+            match pending {
+                0 => threshold == 0 || owner_update || after_collection,
+                1 => threshold >= s.handover_height + s.review_blocks,
+                _ => false,
+            }
+        };
         if self.opening_hex != hex::encode(bytes)
             || base.successor(native.state) != native
             || native.root() != self.address.0
-            || pending > 1
-            || (pending == 1 && threshold < s.handover_height + s.review_blocks)
-            || (pending == 0 && threshold != 0 && !owner_update && !after_collection)
+            || !valid_counters
         {
             return Err(Error::Invalid(
                 "The opening does not match the expected Pusaka terms.",

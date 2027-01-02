@@ -44,7 +44,7 @@ The offline vault uses `pusaka/core/v1/wallet/` and the kit ID as authenticated 
 | False balance | Compare exact slots, amounts and creation IDs at a stable tip | A supplied snapshot can be fictional. The local node and host must be trustworthy |
 | Compromised action key | Program checks all recipient words and fixed closing destinations | Either holder can cancel before maturity, even if the owner is unavailable |
 | Loss of action key | Exercise the family path separately from wallet recovery | The owner address alone loses authority at handover. Family QR images cannot authorize calls |
-| Late claim or missed check-in | Use the actual request height plus the full review period | No notification service exists. A missed deadline does not establish death |
+| Late claim or missed check-in | For rolling notice, use the actual request block plus the review period. For a fixed window, use the last allowed request block plus the review period | No notification service exists. After a missed fixed window, the action key must return the funds to the owner |
 | Fee spike | Review live estimates and the immutable cap before a preview | Fees can rise above the cap. A matured claim can remain locked |
 | Sensitive material in memory | Use zeroizing buffers for keys and decoded shares. Avoid logging input and raw node errors | Allocators, decoders, the webview, clipboard, screen captures, printer queues and OS copies can retain data |
 | Malicious imports | Limit file sizes, image dimensions, record counts, iterations and RPC response sizes | The reader uses third-party decoders. Use only expected practice files |

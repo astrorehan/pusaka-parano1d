@@ -2768,7 +2768,7 @@ dependencies = [
 
 [[package]]
 name = "pusaka-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -2799,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "pusaka-parano1d"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pusaka-engine",
  "serde_json",

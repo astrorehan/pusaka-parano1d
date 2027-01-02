@@ -117,30 +117,37 @@ function LiveCard() {
   const [recipient, setRecipient] = useState('')
   const [commitment, setCommitment] = useState('')
   const [role, setRole] = useState<PilotRole>('family')
-  const [result, setResult] = useState<Replies['pilot_inspect'] | null>(null)
+  const [result, setResult] = useState<(Replies['pilot_inspect'] & { amount: string }) | null>(null)
   const [failure, setFailure] = useState<PusakaError | null>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  function clear() { setResult(null); setFailure(null) }
+  const revision = useRef(0)
+  function clear() { setResult(null); setFailure(null); return ++revision.current }
   async function choose(files: FileList | null) {
     const picked = files?.[0]
     if (!picked) return
-    clear()
-    try { setPicture({ name: picked.name, image: await readImage(picked) }) }
-    catch (error) { setFailure(asFailure(error)) }
+    const token = clear()
+    setPicture(null)
+    try {
+      const image = await readImage(picked)
+      if (token === revision.current) setPicture({ name: picked.name, image })
+    } catch (error) { if (token === revision.current) setFailure(asFailure(error)) }
     if (file.current) file.current.value = ''
   }
   async function check() {
     if (!picture) return
-    clear()
+    const token = clear()
     try {
       const { profile } = await run({ op: 'pilot_health', role })
+      if (token !== revision.current) return
       const card = await run({
         op: 'read_family', image: picture.image, recipient: recipient.trim(), commitment: commitment.trim(),
         height: String(BigInt(profile.health.height) + 1n),
       })
-      setResult(await run({ op: 'pilot_inspect', role, share: card.share }))
-    } catch (error) { setFailure(asFailure(error)) }
+      if (token !== revision.current) return
+      const inspected = await run({ op: 'pilot_inspect', role, share: card.share })
+      if (token === revision.current) setResult({ ...inspected, amount: card.share.snapshot.amount_micronoid })
+    } catch (error) { if (token === revision.current) setFailure(asFailure(error)) }
   }
   const finding = result && FINDINGS[result.inspection.finding]
 
@@ -173,10 +180,26 @@ function LiveCard() {
       {result && finding && (
         <>
           <Verdict tone={finding.tone} title={finding.title} code={result.inspection.finding}>{finding.text}</Verdict>
+          {result.review && result.inspection.finding === 'exact_match' && (
+            <dl className="pw-details">
+              <div><dt>Confirmed contract balance</dt><dd className="num">{formatNoid(result.amount)} NOID</dd></div>
+              <div><dt>Checked through block</dt><dd className="num">{blocks(result.inspection.health.height)}</dd></div>
+              <div><dt>Schedule</dt><dd>{result.review.last_request_height ? 'Fixed window' : 'Rolling notice'}</dd></div>
+              {result.review.earliest_request_height && <div><dt>First request block</dt><dd className="num">{blocks(result.review.earliest_request_height)}</dd></div>}
+              {result.review.collect_from_height && <div><dt>First collection block</dt><dd className="num">{blocks(result.review.collect_from_height)}</dd></div>}
+              <div><dt>Current two-output fee estimate</dt><dd className="num">{formatNoid(result.inspection.health.payment_fee_micronoid)} NOID</dd></div>
+            </dl>
+          )}
+          {result.review && !result.inspection.fee_cap_covers_payment_estimate && <Verdict tone="stop" title="The fee exceeds the contract limit">Check Core again before opening a claim. This fee could prevent a payout.</Verdict>}
           {result.review && (
             <div className="pr-next">
               <span className="pw-symbol pw-symbol--accent"><ShieldCheck aria-hidden /></span>
-              <div><h2>{STAGES[result.review.stage].title}</h2><p className="pw-fine">{STAGES[result.review.stage].text} Checked for the block after {blocks(result.inspection.health.height)}.</p></div>
+              <div>
+                <h2>{STAGES[result.review.stage].title}</h2>
+                <p className="pw-fine">{STAGES[result.review.stage].text} Checked for the block after {blocks(result.inspection.health.height)}.</p>
+                {result.review.last_request_height && result.review.scheduled_collection_height &&
+                  <p className="pw-fine">The last request block is {blocks(result.review.last_request_height)}. An accepted claim allows collection from block {blocks(result.review.scheduled_collection_height)}.</p>}
+              </div>
             </div>
           )}
         </>

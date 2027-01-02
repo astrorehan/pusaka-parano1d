@@ -22,9 +22,12 @@ export function StartScreen() {
       <PageHead title={count === 3 ? 'You have done all three.' : 'Practice before it matters.'}>
         {count === 3
           ? 'You brought back a wallet, checked a card and finished a claim. Try it with the person you trust most.'
-          : 'Three short drills, one throwaway wallet. The contract rules are real. The money is not.'}
+          : 'Try three short drills with a throwaway wallet. The contract runs on your device with simulated NOID.'}
       </PageHead>
-      <div><ButtonLink to={next.path} size="lg" icon={<ArrowRight />}>{count === 0 ? 'Start the first drill' : count === 3 ? 'Practice again' : `Next: ${next.title.toLowerCase()}`}</ButtonLink></div>
+      <div className="st-actions">
+        <ButtonLink to={next.path} size="lg" icon={<ArrowRight />}>{count === 0 ? 'Start the first drill' : count === 3 ? 'Practice again' : next.title}</ButtonLink>
+        <ButtonLink to="/demo" variant="secondary" size="lg">Try the quick demo</ButtonLink>
+      </div>
 
       <ol className="st-drills">
         {DRILLS.map((d, i) => (

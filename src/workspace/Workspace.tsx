@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router-dom'
 import {
   ArrowUpRight, Check, ChevronRight, CreditCard, Download, FileCheck2, HandCoins, House, Menu, Moon, PanelLeftClose,
-  PanelLeftOpen, QrCode, RotateCcw, Server, Sun, X,
+  PanelLeftOpen, PlayCircle, QrCode, RotateCcw, Server, Sun, X,
 } from 'lucide-react'
 import { Button } from '../components/Button'
 import { Logo } from '../components/Logo'
@@ -53,6 +53,7 @@ function Sidebar({ rail = false, drawer = false, wide, onToggle, onNavigate }: {
   onToggle: () => void
   onNavigate?: () => void
 }) {
+  const { pathname } = useLocation()
   const { dark, toggle } = useTheme()
   const ToggleIcon = drawer ? X : rail ? PanelLeftOpen : PanelLeftClose
   const toggleLabel = drawer ? 'Close navigation' : !wide ? 'Open navigation' : rail ? 'Expand sidebar' : 'Collapse sidebar'
@@ -67,13 +68,16 @@ function Sidebar({ rail = false, drawer = false, wide, onToggle, onNavigate }: {
       </div>
       <div className="pw-sidebar-scroll">
         <Links onNavigate={onNavigate} />
-        {!desktopApp && (
-          <nav aria-label="Resources" className="pw-nav">
-            <div className="pw-sidebar-label">Resources</div>
+        <nav aria-label="Resources" className="pw-nav">
+          <div className="pw-sidebar-label">Resources</div>
+          <Link to="/demo" className="pw-nav-link" title="Quick demo" aria-current={pathname === '/demo' ? 'page' : undefined} onClick={onNavigate}>
+            <PlayCircle aria-hidden /><span className="pw-nav-label">Quick demo</span>
+          </Link>
+          {!desktopApp && <>
             <a href={PROOF_URL} className="pw-nav-link" title="Mainnet evidence"><FileCheck2 aria-hidden /><span className="pw-nav-label">Mainnet evidence</span></a>
             <a href={DOWNLOADS_URL} className="pw-nav-link" title="Downloads"><Download aria-hidden /><span className="pw-nav-label">Downloads</span></a>
-          </nav>
-        )}
+          </>}
+        </nav>
       </div>
       <div className="pw-sidebar-foot">
         <button type="button" className="pw-nav-link" aria-label={appearance} title={appearance} onClick={toggle}>

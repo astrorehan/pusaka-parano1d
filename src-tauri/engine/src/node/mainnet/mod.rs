@@ -72,6 +72,9 @@ pub struct Pilot {
     created_at_height: u64,
     #[serde(with = "decimal")]
     pub deposit_micronoid: u64,
+    /// Require a single exact input. This is a local constraint on the funding payment.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exact_funding: bool,
     pub initial: Record,
 }
 
@@ -89,6 +92,8 @@ impl Pilot {
                     .ok_or(Error::Overflow)?
             || s.handover_height.saturating_sub(self.created_at_height) < MIN_LEAD
             || s.review_blocks < MIN_LEAD
+            || s.request_window_blocks
+                .is_some_and(|n| u64::from(n) < MIN_LEAD)
         {
             return Err(Error::Invalid(
                 "Check the mainnet pilot terms, deadline and amount (150001 to 1000000 microNOID).",
@@ -213,6 +218,25 @@ impl Mainnet {
         deposit_micronoid: u64,
         delays: [u64; 3],
     ) -> Result<Pilot> {
+        self.prepare_with_window(
+            family,
+            recipient_index,
+            action_index,
+            deposit_micronoid,
+            delays,
+            None,
+        )
+    }
+
+    pub fn prepare_with_window(
+        &self,
+        family: &Mainnet,
+        recipient_index: u32,
+        action_index: u32,
+        deposit_micronoid: u64,
+        delays: [u64; 3],
+        request_window_blocks: Option<u32>,
+    ) -> Result<Pilot> {
         let health = self.ready()?;
         let owner = self.wallet()?.active.address;
         let recipient_wallet = family.wallet()?;
@@ -225,6 +249,7 @@ impl Mainnet {
                 handover_height: health.height.checked_add(lead).ok_or(Error::Overflow)?,
                 max_fee_micronoid: MAX_FEE,
                 idle_blocks,
+                request_window_blocks,
                 review_blocks,
             },
         };
@@ -232,6 +257,7 @@ impl Mainnet {
             genesis: GENESIS.into(),
             created_at_height: health.height,
             deposit_micronoid,
+            exact_funding: false,
             initial: terms.initial()?,
         };
         pilot.validate()?;

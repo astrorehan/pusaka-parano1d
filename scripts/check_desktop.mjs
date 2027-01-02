@@ -1,6 +1,8 @@
 // Exercise only a fresh release build with its own isolated WebView2 profile.
 // Pass --nodes to check both read-only profiles. Pass --card CASE_FOLDER to
-// compare an existing, funded family card without printing receipt data.
+// compare an existing, funded family card without printing receipt data. Add
+// --during-review to check the stale first card and the live successor card.
+// Once the case closes, use --closed to check all exported cards as stale.
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -42,6 +44,18 @@ try {
   await click('Load the newer record')
   await text('Newer record')
   console.log('Desktop practice recovery passed.')
+  step = 'quick demo'
+  await page.locator('a[href="#/demo"]:visible').first().click()
+  await click('Recover with three cards')
+  await text('Wallet restored. Record out of date.')
+  await click('Check the newer record')
+  await click('Try Aisha’s address')
+  await text('The engine rejected Aisha’s address.')
+  await click('Read Omar’s card')
+  await click('Settle both deposits')
+  await text('Both deposits closed.')
+  await text('0.1136 NOID')
+  console.log('Desktop demo rejected the wrong recipient and completed both settlements.')
   if (process.argv.includes('--nodes')) {
     step = 'node inspection'
     await page.locator('a[href="#/node"]:visible').first().click()
@@ -56,15 +70,56 @@ try {
       step = 'family card'
       const folder = process.argv[process.argv.indexOf('--card') + 1]
       const { initial } = JSON.parse(await readFile(join(folder, 'pilot.json'), 'utf8'))
-      await page.locator('input[type=file]').setInputFiles(join(folder, 'family-funded.png'))
-      await page.getByLabel('Payout address you expect').fill(initial.terms.recipient)
-      await page.getByLabel('Contract address').fill(initial.address)
-      for (const role of ['family', 'owner']) {
+      const compare = async (image, commitment, role) => {
+        await page.locator('input[type=file]').setInputFiles(join(folder, image))
+        await page.getByText(image, { exact: true }).waitFor()
+        await page.getByLabel('Payout address you expect').fill(initial.terms.recipient)
+        await page.getByLabel('Contract address').fill(commitment)
         await page.locator('select').selectOption(role)
         await click('Compare')
+      }
+      const during = process.argv.includes('--during-review')
+      const closed = process.argv.includes('--closed')
+      const stale = async (image, commitment, role) => {
+        await compare(image, commitment, role)
+        await page.getByText(/^(This deposit has moved|Stop\. This is another deposit|The terms have changed|No match for these terms)$/).first().waitFor()
+        if (await page.getByText('Confirmed contract balance').count()) throw Error('Stale balance')
+      }
+      const live = during
+        ? JSON.parse(await readFile(join(folder, '0002-proof.json'), 'utf8')).live_at_confirmation.record
+        : initial
+      for (const role of ['family', 'owner']) {
+        if (closed) {
+          if (during) throw Error('Choose one stage.')
+          const names = ['family-funded.png', 'family-review.png', 'family-reserve.png']
+          for (const [i, image] of names.entries()) {
+            const proof = JSON.parse(await readFile(join(folder, '000' + (i + 1) + '-proof.json'), 'utf8'))
+            if (!proof.live_at_confirmation) {
+              if (i === 0) throw Error('Missing funded card.')
+              break
+            }
+            await stale(image, proof.live_at_confirmation.record.address, role)
+            console.log('Historical card ' + (i + 1) + ' showed no live balance on the ' + role + ' node.')
+          }
+          continue
+        }
+        if (during) {
+          await stale('family-funded.png', initial.address, role)
+          console.log('Original card recognized as stale by ' + role + ' node.')
+        }
+        await compare(during ? 'family-review.png' : 'family-funded.png', live.address, role)
         await text('This deposit is on the chain now')
+        await text('Confirmed contract balance')
+        await text('Current two-output fee estimate')
+        if (during) {
+          await text('Under review')
+          await text('First collection block')
+        }
+        if (initial.terms.schedule.request_window_blocks) await text('Fixed window')
         console.log('Live card and ' + role + ' node agree.')
       }
+      await page.getByLabel('Payout address you expect').fill('')
+      await page.getByText('This deposit is on the chain now').waitFor({ state: 'hidden' })
     }
   }
 } catch (error) {

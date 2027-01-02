@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import init, { practice_request } from '../public/engine/pusaka.js'
+import { AmountMismatch, replayEvidence } from '../src/engine/replay.ts'
 
 const bytes = readFileSync(new URL('../public/engine/pusaka_bg.wasm', import.meta.url))
 await init({ module_or_path: bytes })
@@ -11,6 +12,23 @@ function call(request) {
   if (reply.error) throw new Error(reply.error.code)
   return reply.result
 }
+
+test('the published payments agree with the Rust rules down to one microNOID', async () => {
+  const report = JSON.parse(readFileSync(new URL('../public/evidence/settlements.json', import.meta.url), 'utf8'))
+  await replayEvidence(report, call)
+  for (const change of [
+    r => r.payout.events[1].retained_micronoid = '182599',
+    r => r.cancel.events[1].operation = 'check_in',
+    r => r.cancel.events[2].fee_micronoid = '5801',
+    r => r.prior_returns.returned_to_owner_micronoid = '388399',
+    r => [r.payout.paid_to_recipient_micronoid, r.payout.returned_to_owner_micronoid] =
+      [r.payout.returned_to_owner_micronoid, r.payout.paid_to_recipient_micronoid],
+  ]) {
+    const altered = structuredClone(report)
+    change(altered)
+    await assert.rejects(replayEvidence(altered, call), AmountMismatch)
+  }
+})
 
 test('web build has no network, wallet-file or submission interface', () => {
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(bytes))

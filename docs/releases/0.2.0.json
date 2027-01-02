@@ -1,0 +1,51 @@
+[
+  {
+    "platform": "Windows",
+    "tool": "desktop",
+    "file": "pusaka-desktop-0.2.0-x86_64-pc-windows-gnu.zip",
+    "bytes": 16577253,
+    "sha256": "f11f3515df9a1cafc2f375f79f37a7d5751c08dfd083864fec547da5ae4a13a7"
+  },
+  {
+    "platform": "Windows",
+    "tool": "reader",
+    "file": "pusaka-reader-0.2.0-x86_64-pc-windows-gnu.zip",
+    "bytes": 4971940,
+    "sha256": "b94b94581160345ac0e2d3d99b1a4365e2d08d1dac5f28880f4cb9c01b06a1ad"
+  },
+  {
+    "platform": "Windows",
+    "tool": "mainnet",
+    "file": "pusaka-mainnet-0.2.0-x86_64-pc-windows-gnu.zip",
+    "bytes": 5009842,
+    "sha256": "05e4e704060da77fe5f290282c57d7a1d7408fe507b4874fca626680c8300689"
+  },
+  {
+    "platform": "Windows",
+    "tool": "vault",
+    "file": "pusaka-vault-0.2.0-x86_64-pc-windows-gnu.zip",
+    "bytes": 4865483,
+    "sha256": "287de7894c182fc5a8e3e9a0a23b0d1e80305d4c809f9b970b64bb0bf349f8bf"
+  },
+  {
+    "platform": "Linux",
+    "tool": "reader",
+    "file": "pusaka-reader-0.2.0-x86_64-unknown-linux-musl.tar.gz",
+    "bytes": 2375774,
+    "sha256": "e6d526a2d533197e11f322c2132f31e098dd1bf0f82ec405ab050e808c455202"
+  },
+  {
+    "platform": "Linux",
+    "tool": "mainnet",
+    "file": "pusaka-mainnet-0.2.0-x86_64-unknown-linux-musl.tar.gz",
+    "bytes": 2161350,
+    "sha256": "2274b7622f7da366f81b0583b866e7aad52bd02c9c89c4b364a7ed931275b7f8"
+  },
+  {
+    "platform": "Linux",
+    "tool": "vault",
+    "file": "pusaka-vault-0.2.0-x86_64-unknown-linux-musl.tar.gz",
+    "bytes": 1630538,
+    "sha256": "20a7d883fde949e7ddc1a99aa44bf54e37e46aa092c8d1aec0267f166d331429"
+  }
+]

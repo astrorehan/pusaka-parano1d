@@ -16,6 +16,7 @@ pub fn plan() -> Plan {
         schedule: Schedule {
             handover_height: 1000,
             idle_blocks: 100,
+            request_window_blocks: None,
             review_blocks: 40,
             max_fee_micronoid: 30_000,
         },

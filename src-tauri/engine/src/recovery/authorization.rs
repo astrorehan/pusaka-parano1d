@@ -76,10 +76,18 @@ fn authorize_recovered_owner_and_independent_action_wallets() {
     for (branch, version) in [
         (0, OwnerAuthorizationVersion::V3),
         (1, OwnerAuthorizationVersion::V4),
+        (2, OwnerAuthorizationVersion::V4),
+        (3, OwnerAuthorizationVersion::V4),
     ] {
         let mut schedule = schedule;
-        if branch == 1 {
+        let fixed = branch >= 2;
+        if branch != 0 {
             schedule.handover_height = 300_000;
+        }
+        if fixed {
+            schedule.idle_blocks = 0;
+            schedule.request_window_blocks = Some(48);
+            schedule.review_blocks = 24;
         }
         let h = schedule.handover_height;
         let action_seed = wallet::random_secret().unwrap();
@@ -91,11 +99,16 @@ fn authorize_recovered_owner_and_independent_action_wallets() {
         };
         let mut record = terms.initial().unwrap();
         let mut snapshot = funding(&owner.seed, &terms, version);
-        let mut actions = vec![(h - 1, Action::CheckIn), (h + 100, Action::Request)];
-        if branch == 0 {
-            actions.push((h + 139, Action::Cancel));
+        let mut actions = if fixed {
+            vec![(h, Action::Request)]
         } else {
-            actions.extend([(h + 140, Action::Collect), (h + 141, Action::ReturnReserve)]);
+            vec![(h - 1, Action::CheckIn), (h + 100, Action::Request)]
+        };
+        let due = if fixed { h + 71 } else { h + 140 };
+        if branch % 2 == 0 {
+            actions.push((due - 1, Action::Cancel));
+        } else {
+            actions.extend([(due, Action::Collect), (due + 5, Action::ReturnReserve)]);
         }
         let mut closed = false;
         for (height, action) in actions {
@@ -133,11 +146,39 @@ fn authorize_recovered_owner_and_independent_action_wallets() {
                 version,
             )
             .unwrap();
+            // A miner may include exactly this signed request in a later
+            // block. Verify the original wire bytes at that inclusion height.
+            let included = match (fixed, action) {
+                (true, Action::Request) => h + 47,
+                (true, Action::Collect) => height + 3,
+                _ => height,
+            };
+            if included != height {
+                verify(
+                    &wire.spend.pages[0],
+                    &wire.opening,
+                    included,
+                    &decoded,
+                    version,
+                )
+                .unwrap();
+                wire.opening
+                    .check_call(&wire.spend.pages[0], included)
+                    .unwrap();
+            }
             println!(
                 "Core {version:?} verified {action:?} at synthetic height {height} ({} bytes).",
                 encoded.len()
             );
-            let sim = record.simulate(&snapshot, call).unwrap();
+            let sim = record
+                .simulate(
+                    &snapshot,
+                    Call {
+                        height: included,
+                        ..call
+                    },
+                )
+                .unwrap();
             assert_eq!(local.successor, sim.transition.successor);
             if let Some(next) = local.successor {
                 record = next;

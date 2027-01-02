@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--owner-port", type=int, default=19601)
     parser.add_argument("--family-port", type=int, default=19611)
     parser.add_argument("--watch", action="store_true", help="Store public terms in the family profile")
+    parser.add_argument("--request-window-blocks", type=int, help="Check the fixed schedule for both test cases")
     args = parser.parse_args()
     if args.owner_port == args.family_port:
         raise SystemExit("Use two independent Core profiles.")
@@ -49,11 +50,15 @@ def main():
         raise SystemExit("Unexpected budget result.")
     with tempfile.TemporaryDirectory(prefix="pusaka-preflight-") as folder:
         openings = set()
+        options = [] if args.request_window_blocks is None else [
+            "--request-window-blocks", args.request_window_blocks]
         for case, recipient, action in [("cancel", 1, 2), ("collect", 3, 4)]:
             root = Path(folder) / case
             plan = run(owner, "prepare", root, "--family-port", family,
-                       "--recipient-index", recipient, "--action-index", action)
+                       "--recipient-index", recipient, "--action-index", action, *options)
             terms = plan["terms"]
+            if terms["schedule"].get("request_window_blocks") != args.request_window_blocks:
+                raise SystemExit("Unexpected request schedule.")
             if (plan["sent"] or plan["state"] != "prepared" or
                     terms["owner"] != owner_wallet["active"]["address"] or
                     terms["recipient"] != family_keys[recipient] or
@@ -78,6 +83,7 @@ def main():
         "shared_height_at_start": a["health"]["height"], "shared_block_hash": a["health"]["tip_hash"],
         "abi_version": a["health"]["abi_version"], "distinct_wallets": True,
         "openings_checked": len(openings), "family_read_back": args.watch,
+        "schedule": "fixed_window" if args.request_window_blocks is not None else "rolling_notice",
         "budget": budget, "submitted_by_check": 0, "funded_lifecycle_verified": False,
     }, indent=2))
 

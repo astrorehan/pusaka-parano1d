@@ -1,10 +1,12 @@
 // Two shares on one simulated clock. Every button sends a real call to the contract engine, which accepts or
 // refuses it. The screen replays the whole list of calls each time, so the balances always come from the engine.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Check, FastForward, Hand, HandCoins, Play, RotateCcw, ShieldCheck, SkipForward, Undo2, Vault as VaultIcon, X } from 'lucide-react'
 import { Button } from '../components/Button'
 import { Swap, Tween } from '../components/Motion'
 import { formatNoid, type Practice, type PusakaError, type Replay, type Review, type Step } from '../pusaka'
+import { fixedScenario, pilotFee } from '../engine/replay'
 import { STAGES } from './FamilyScreen'
 import { PEOPLE, PageHead, Verdict, WithPractice, blocks } from './parts'
 import { asFailure, plain, useSession } from './session'
@@ -30,6 +32,7 @@ const LEGAL: Record<Review['stage'], Kind[]> = {
   owner_control: ['check_in', 'withdraw'],
   waiting_for_inactivity: ['cancel'],
   can_request: ['request', 'cancel'],
+  window_expired: ['cancel'],
   under_review: ['cancel'],
   can_collect: ['collect'],
   return_only: ['return_reserve'],
@@ -44,6 +47,7 @@ const WRONG: Record<Review['stage'], { label: string; kind: Kind; by: Actor }[]>
   under_review: [{ label: 'Collect too early', kind: 'collect', by: 'family' }, { label: 'Cancel with the owner’s key', kind: 'cancel', by: 'owner' }],
   can_collect: [{ label: 'Cancel too late', kind: 'cancel', by: 'family' }, { label: 'Owner takes it back', kind: 'withdraw', by: 'owner' }],
   return_only: [{ label: 'Claim a second time', kind: 'request', by: 'family' }],
+  window_expired: [{ label: 'Request after the cutoff', kind: 'request', by: 'family' }],
 }
 
 const STORIES = [
@@ -63,22 +67,34 @@ const TELL: Record<Kind, string> = {
 const noid = (micro: number) => `${formatNoid(String(Math.round(micro)))} NOID`
 
 export function ClaimScreen() {
+  const [params, setParams] = useSearchParams()
+  const fixed = params.get('notice') === 'fixed'
+  const { busy } = useSession()
   return (
     <div className="ds enter">
       <PageHead title="Rehearse the day it matters.">
         Play the owner or the family. Move the blocks forward, ask for a payout, cancel it or collect it. The contract
         rules are real. The money and the blocks are simulated.
       </PageHead>
-      <WithPractice>{(practice) => <Claim practice={practice} />}</WithPractice>
+      <div className="cl-schedule">
+        <div className="pr-choices" role="group" aria-label="Claim schedule">
+          <button type="button" aria-pressed={!fixed} disabled={busy} onClick={() => setParams({}, { replace: true })}>Rolling notice</button>
+          <button type="button" aria-pressed={fixed} disabled={busy} onClick={() => setParams({ notice: 'fixed' }, { replace: true })}>Fixed window</button>
+        </div>
+        <p className="sim-hint">{fixed
+          ? 'Try the pilot amounts with practice addresses. Each deposit starts with 0.1884 NOID. The family has 48 blocks to ask. Collection opens 24 blocks after the last request block.'
+          : 'Start with 100 practice NOID. The owner can check in before handover. Each request starts its own review.'} Changing the schedule restarts this exercise.</p>
+      </div>
+      <WithPractice>{(practice) => <Claim key={String(fixed)} practice={practice} fixed={fixed} />}</WithPractice>
     </div>
   )
 }
 
 interface View { steps: Step[]; height: number; replay: Replay; reviews: (Review | null)[] }
 
-function Claim({ practice }: { practice: Practice }) {
+function Claim({ practice, fixed }: { practice: Practice; fixed: boolean }) {
   const { run, busy, finish } = useSession()
-  const { scenario } = practice
+  const scenario = fixed ? fixedScenario(practice.scenario) : practice.scenario
   const { schedule, owner, beneficiaries } = scenario.plan
   const [view, setView] = useState<View | null>(null)
   const [failure, setFailure] = useState<PusakaError | null>(null)
@@ -127,7 +143,7 @@ function Claim({ practice }: { practice: Practice }) {
     const step: Step = {
       share: shareIndex + 1,
       call: {
-        action: { kind }, height: String(at), fee_micronoid: FEE,
+        action: { kind }, height: String(at), fee_micronoid: fixed ? pilotFee(kind) : FEE,
         authority: by === 'owner' ? owner : beneficiaries[shareIndex]!.action_address,
       },
     }
@@ -141,6 +157,14 @@ function Claim({ practice }: { practice: Practice }) {
     setStory(next)
     if (next) setSelected(next.share)
     void load([], START)
+  }
+
+  async function runBoth() {
+    const result = await load(scenario.steps, Number(scenario.steps.at(-1)!.call.height) + 1)
+    if (result?.shares.every(s => s === null) && result.outcomes.every(o => o.status === 'applied')) {
+      setSelected(1)
+      finish('claim')
+    }
   }
 
   const script = story ? scenario.steps.filter((s) => s.share === story.share + 1) : []
@@ -214,12 +238,13 @@ function Claim({ practice }: { practice: Practice }) {
           })}
         </ul>
 
-        <dl className="cl-total" aria-label="Where the 100 NOID is">
+        <dl className="cl-total" aria-label="Simulated deposits and call fees">
           <div><dt>In contracts</dt><dd className="num">{formatNoid(replay.remaining_micronoid)}</dd></div>
           <div><dt>Paid out</dt><dd className="num">{formatNoid(replay.paid_micronoid)}</dd></div>
-          <div><dt>Fees</dt><dd className="num">{formatNoid(replay.fees_micronoid)}</dd></div>
+          <div><dt>Call fees</dt><dd className="num">{formatNoid(replay.fees_micronoid)}</dd></div>
           <div><dt>Total</dt><dd className="num">{formatNoid(scenario.plan.deposit_micronoid)} NOID</dd></div>
         </dl>
+        {fixed && <p className="cl-funding">Funding cost 0.0058 NOID per deposit. The totals above start after funding.</p>}
       </section>
 
       <aside className="sim-panel" aria-label="Controls">
@@ -227,12 +252,13 @@ function Claim({ practice }: { practice: Practice }) {
           <h2>{story ? STORIES[story.share]!.title : 'Follow a story'}</h2>
           {!story && (
             <>
-              <p className="sim-hint">Three short steps each. You press, the contract decides.</p>
+              <p className="sim-hint">Choose an outcome. The contract checks each step.</p>
               <div className="sim-actions">
                 {[1, 0].map((i) => (
                   <Button key={i} variant={i === 1 ? 'primary' : 'secondary'} icon={i === 1 ? <HandCoins /> : <ShieldCheck />} disabled={busy}
                     onClick={() => restart({ share: i, at: 0 })}>{STORIES[i]!.title}</Button>
                 ))}
+                <Button variant="ghost" icon={<FastForward />} disabled={busy} onClick={runBoth}>Run both cases</Button>
               </div>
             </>
           )}
@@ -241,7 +267,9 @@ function Claim({ practice }: { practice: Practice }) {
               <ol className="cl-dots" aria-label={`Step ${Math.min(story.at + 1, script.length)} of ${script.length}`}>
                 {script.map((_, i) => <li key={i} data-state={i < story.at ? 'done' : i === story.at ? 'now' : 'next'} />)}
               </ol>
-              <p className="cl-tell"><Swap k={story.at}>{nextStep ? TELL[nextStep.call.action.kind as Kind] : STORIES[story.share]!.end}</Swap></p>
+              <p className="cl-tell"><Swap k={story.at}>{fixed && nextStep?.call.action.kind === 'request'
+                ? story.share === 1 ? 'Ask on the last allowed block. The full review still applies.' : 'Ask four blocks after handover. The family can still cancel.'
+                : nextStep ? TELL[nextStep.call.action.kind as Kind] : STORIES[story.share]!.end}</Swap></p>
               {nextStep && <p className="sim-hint num">At block {blocks(nextStep.call.height)}</p>}
               <div className="sim-actions">
                 {nextStep
@@ -263,7 +291,7 @@ function Claim({ practice }: { practice: Practice }) {
                 <>
                   <p className="sim-hint">{review.stage === 'owner_control' ? 'You are the owner now.' : 'You hold the family’s action key now.'}</p>
                   <div className="sim-actions">
-                    {LEGAL[review.stage].map((kind, i) => {
+                    {LEGAL[review.stage].filter(kind => !fixed || kind !== 'check_in').map((kind, i) => {
                       const { label, actor, icon: Icon } = ACTIONS[kind]
                       return <Button key={kind} variant={i ? 'secondary' : 'primary'} icon={<Icon />} disabled={busy} onClick={() => send(selected, kind, actor, height)}>{label}</Button>
                     })}
@@ -325,6 +353,7 @@ function ringFor(review: Review | null, height: number, schedule: Practice['scen
     case 'waiting_for_inactivity': return wait(Number(review.earliest_request_height) - height, Number(schedule.idle_blocks), 'quiet left', 'active')
     case 'under_review': return wait(Number(review.collect_from_height) - height, Number(schedule.review_blocks), 'review left', 'review')
     case 'can_request': return open('Can claim', 'Ready for a claim')
+    case 'window_expired': return open('Window closed', 'Return to the owner')
     case 'can_collect': return open('Can collect', 'Ready to collect')
     default: return open('Reserve', 'Only the reserve is left')
   }
@@ -334,6 +363,10 @@ function jumpsFor(review: Review, height: number, handover: number) {
   const points: { label: string; to: number }[] = []
   if (review.stage === 'owner_control') points.push({ label: 'Last owner block', to: handover - 1 }, { label: 'Handover', to: handover })
   if (review.earliest_request_height) points.push({ label: 'First claim block', to: Number(review.earliest_request_height) })
+  if (review.earliest_request_height && review.last_request_height) {
+    const cutoff = Number(review.last_request_height)
+    points.push({ label: 'Last request block', to: cutoff }, { label: 'Miss the window', to: cutoff + 1 })
+  }
   if (review.collect_from_height) {
     const open = Number(review.collect_from_height)
     points.push({ label: 'Last review block', to: open - 1 }, { label: 'Payout opens', to: open })
@@ -377,6 +410,7 @@ function Entry({ outcome }: { outcome: Outcome }) {
         <p className="sim-entry-meta">
           <code>{kind}</code><span className="sim-entry-chain">{PEOPLE[share - 1]?.name}’s share</span>
           {ok && Number(outcome.paid_micronoid) > 0 && <span className="sim-entry-chain num">{formatNoid(outcome.paid_micronoid)} NOID paid</span>}
+          {ok && <span className="sim-entry-chain num">{formatNoid(call.fee_micronoid)} NOID fee</span>}
         </p>
       </div>
       <span className="num sim-entry-time">{blocks(call.height)}</span>

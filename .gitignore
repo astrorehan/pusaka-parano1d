@@ -3,6 +3,15 @@
 /dist/
 .vercel/
 **/family-funded.png
+**/family-review.png
+**/family-reserve.png
+**/family-pilot/
+**/recovery-access/
+*.dpapi
+*.7z
+**/wallet.meta
+**/receive-noid.txt
+**/public-address-reference.txt
 **/expired-*/
 /target/
 /src-tauri/target/

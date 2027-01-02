@@ -1,8 +1,11 @@
 """Offline checks for the public report boundary. No files are published."""
 import json
+from pathlib import Path
+from subprocess import CompletedProcess
 import unittest
+from unittest.mock import patch
 
-from settlements import funding, summarize
+from settlements import funding, prior_returns, read_case, summarize
 from stage_site import STATIC, check_report
 
 
@@ -27,6 +30,26 @@ def fixture(payout):
 
 
 class PublicRelease(unittest.TestCase):
+    @patch("settlements.subprocess.run")
+    def test_retry_only_a_changed_tip_on_read_commands(self, run):
+        args = (Path("pilot"), "19611", "report", Path("private"))
+        changed = CompletedProcess([], 1, b"", b'{"code":"tip_changed"}')
+        run.side_effect = [changed, CompletedProcess([], 0, b'{"closed":true}', b"")]
+        self.assertEqual(read_case(*args), {"closed": True})
+        self.assertEqual(run.call_count, 2)
+        run.reset_mock()
+        run.side_effect = [CompletedProcess([], 1, b"", b'{"code":"invalid_receipt"}')]
+        with self.assertRaises(SystemExit):
+            read_case(*args)
+        self.assertEqual(run.call_count, 1)
+        run.reset_mock()
+        run.side_effect = [changed] * 3
+        with self.assertRaises(SystemExit):
+            read_case(*args)
+        with self.assertRaises(ValueError):
+            read_case(args[0], args[1], "review", args[3])
+        self.assertEqual(run.call_count, 3)
+
     def test_funding_is_not_a_settlement(self):
         raw = {
             "source": "mainnet_receipt_verification", "wallet_debit_micronoid": "210000",
@@ -53,6 +76,27 @@ class PublicRelease(unittest.TestCase):
         report = json.dumps(safe, indent=2) + "\n"
         self.assertNotIn("private", report)
         check_report(report)
+        original = fixture(False)
+        del original["events"][1]
+        original["events"][-1].update(payout_micronoid="194200", fee_micronoid="5800")
+        original.update(returned_to_owner_micronoid="194200", fees_micronoid="15800")
+        returned = summarize(original, "cancel")
+        safe["prior_returns"] = prior_returns([returned, returned])
+        with self.assertRaises(ValueError):
+            check_report(json.dumps(safe, indent=2) + "\n")
+        for key in ("cancel", "payout"):
+            item = safe[key]
+            item.update(wallet_debit_micronoid="194200", fees_micronoid=str(int(item["fees_micronoid"]) - 4200))
+            item["events"][0].update(retained_micronoid="188400", fee_micronoid="5800")
+            item["events"][1]["retained_micronoid"] = "178400"
+            net = "168400" if key == "cancel" else "108400"
+            item["events"][2]["payout_micronoid"] = net
+            item["returned_to_owner_micronoid" if key == "cancel" else "paid_to_recipient_micronoid"] = net
+        check_report(json.dumps(safe, indent=2) + "\n")
+        safe["prior_returns"]["txid"] = "private"
+        with self.assertRaises(ValueError):
+            check_report(json.dumps(safe, indent=2) + "\n")
+        del safe["prior_returns"]
         safe["cancel"]["events"][0]["address"] = "private"
         with self.assertRaises(ValueError):
             check_report(json.dumps(safe, indent=2) + "\n")

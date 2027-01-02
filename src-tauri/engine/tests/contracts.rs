@@ -118,6 +118,105 @@ fn opening() -> ObjectOpening {
 }
 
 #[test]
+fn fixed_window_survives_late_inclusion_and_preserves_review() {
+    let mut p = plan();
+    p.schedule.idle_blocks = 0;
+    p.schedule.request_window_blocks = Some(60);
+    let record = p.allocate().unwrap().remove(0).record;
+    let start = record.verify().unwrap();
+    let owner = Address([1; 32]);
+    let heir = Address([2; 32]);
+    let action = Address([3; 32]);
+    let fee = 10_000;
+    let amount = 200_000;
+    let last = 1059;
+    let mature = 1099;
+    assert_eq!(p.schedule.fixed_window().unwrap(), Some((last, mature)));
+    assert!(start
+        .build_call(input(amount), 2, fee, [7; 32], 999, false)
+        .is_err());
+    let close = start
+        .build_call(input(amount), 2, fee, [7; 32], 999, true)
+        .unwrap();
+    assert_eq!(start.check_call(&close, 999).unwrap().authority, owner);
+    assert_eq!(close.body.outputs[0].owner, owner);
+    let page = start
+        .build_call(input(amount), 2, fee, [7; 32], 1000, false)
+        .unwrap();
+    for h in [1000, 1001, 1025, last] {
+        let checked = start.check_call(&page, h).unwrap();
+        assert_eq!(checked.authority, action);
+        assert_eq!(unpack_state(checked.next), [mature, 1]);
+        assert_eq!(
+            start.successor(checked.next).root(),
+            page.body.outputs[0].owner
+        );
+    }
+    for h in [999, last + 1, mature, mature + 100] {
+        assert!(start.check_call(&page, h).is_err());
+    }
+    let expired = start
+        .build_call(input(amount), 2, fee, [7; 32], mature + 1, true)
+        .unwrap();
+    assert_eq!(expired.body.outputs[0].owner, owner);
+    let held = start.successor(start.check_call(&page, last).unwrap().next);
+    let coin = input(amount - fee);
+    assert!(held.build_call(coin, 2, fee, [7; 32], last, false).is_err());
+    let cancel = held
+        .build_call(coin, 2, fee, [7; 32], mature - 1, true)
+        .unwrap();
+    assert_eq!(cancel.body.outputs[0].owner, owner);
+    assert!(held.check_call(&cancel, mature).is_err());
+    let pay = held
+        .build_payment(coin, 2, fee, [7; 32], mature, payment(heir, 120_000))
+        .unwrap();
+    assert!(held.check_call(&pay, mature - 1).is_err());
+    for h in [mature, mature + 5, mature + 2000] {
+        let checked = held.check_call(&pay, h).unwrap();
+        assert_eq!(unpack_state(checked.next), [mature, 0]);
+        assert_eq!(checked.authority, action);
+        let after = held.successor(checked.next);
+        assert_eq!(after.root(), pay.body.outputs[0].owner);
+        assert!(after
+            .build_call(input(60_000), 2, fee, [7; 32], h + 1, false)
+            .is_err());
+        let refund = after
+            .build_call(input(60_000), 2, fee, [7; 32], h + 1, true)
+            .unwrap();
+        assert_eq!(refund.body.outputs[0].owner, owner);
+        assert_eq!(refund.body.outputs[0].amount, 50_000);
+    }
+    for i in [0, 8, 16, 24] {
+        let mut changed = heir;
+        changed.0[i] ^= 1;
+        assert!(held
+            .build_payment(coin, 2, fee, [7; 32], mature, payment(changed, 120_000))
+            .is_err());
+    }
+    assert!(held
+        .build_payment(coin, 2, fee, [7; 32], mature, payment(heir, 119_999))
+        .is_err());
+    let mut state = deposit();
+    state.address = record.address;
+    state.amount_micronoid = amount;
+    let review = record.review(&state, last).unwrap();
+    assert_eq!(review.last_request_height.as_deref(), Some("1059"));
+    assert_eq!(
+        record.review(&state, last + 1).unwrap().stage,
+        Stage::WindowExpired
+    );
+    assert_eq!(review.scheduled_collection_height.as_deref(), Some("1099"));
+    p.schedule.idle_blocks = 1;
+    assert!(p.allocate().is_err());
+    p.schedule.idle_blocks = 0;
+    p.schedule.request_window_blocks = Some(1);
+    assert!(p.allocate().is_err());
+    p.schedule.request_window_blocks = Some(1000);
+    p.schedule.handover_height = u64::MAX - 100;
+    assert!(p.allocate().is_err());
+}
+
+#[test]
 fn core_enforces_inclusion_boundaries_and_all_four_recipient_words() {
     let start = opening();
     let heir = Address([2; 32]);

@@ -9,6 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve('index.html'),
+        demo: resolve('demo/index.html'),
         proof: resolve('proof/index.html'),
         downloads: resolve('downloads/index.html'),
       },

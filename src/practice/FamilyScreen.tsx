@@ -13,6 +13,7 @@ export const STAGES: Record<Review['stage'], { title: string; text: string }> = 
   owner_control: { title: 'The owner is in control', text: 'The handover block has not come yet. The family cannot claim.' },
   waiting_for_inactivity: { title: 'Waiting for quiet', text: 'Handover has passed. The quiet period after the last check-in is still running.' },
   can_request: { title: 'Ready for a claim', text: 'The action key can ask for the payout. The review starts then.' },
+  window_expired: { title: 'The request window has closed', text: 'No claim opened in time. The action key can return the deposit to the owner.' },
   under_review: { title: 'Under review', text: 'A claim is open. The action key can still cancel it.' },
   can_collect: { title: 'Ready to collect', text: 'The review is over. The contract can pay the recipient.' },
   return_only: { title: 'Only the reserve is left', text: 'What remains goes back to the owner.' },
@@ -49,7 +50,9 @@ function Family({ practice }: { practice: Practice }) {
   const other = people[1 - who]!
   const image = mode === 'upload' ? upload?.image : person.share.family_png_base64
 
-  function clear() { setCheck(null); setRefusal(null) }
+  // Ignore an older decoder reply if a field or picture changed in flight.
+  const revision = useRef(0)
+  function clear() { setCheck(null); setRefusal(null); return ++revision.current }
 
   function pick(index: number) {
     const next = people[index]!
@@ -63,14 +66,16 @@ function Family({ practice }: { practice: Practice }) {
   async function choose(files: FileList | null) {
     const picked = files?.[0]
     if (!picked) return
-    clear()
+    const token = clear()
+    setUpload(null)
+    setMode('upload')
+    setRecipient('')
+    setCommitment('')
     try {
-      setUpload({ name: picked.name, image: await readImage(picked) })
-      setMode('upload')
-      setRecipient('')
-      setCommitment('')
+      const image = await readImage(picked)
+      if (token === revision.current) setUpload({ name: picked.name, image })
     } catch (error) {
-      setRefusal({ error: asFailure(error), test: null })
+      if (token === revision.current) setRefusal({ error: asFailure(error), test: null })
     }
     if (file.current) file.current.value = ''
   }
@@ -78,21 +83,22 @@ function Family({ practice }: { practice: Practice }) {
   async function read(test: string | null, change: { image?: string; recipient?: string; commitment?: string } = {}) {
     const picture = change.image ?? image
     if (!picture) return
-    clear()
+    const token = clear()
     const trusted = (change.commitment ?? commitment).trim()
     try {
       const result = await run({
         op: 'read_family', image: picture, recipient: (change.recipient ?? recipient).trim(), height: height.trim(),
         ...(trusted ? { commitment: trusted } : {}),
       })
+      if (token !== revision.current) return
       setCheck(result)
       if (result.commitment_checked) finish('family')
     } catch (error) {
-      setRefusal({ error: asFailure(error), test })
+      if (token === revision.current) setRefusal({ error: asFailure(error), test })
     }
   }
 
-  const heightValid = /^[1-9]\d{0,15}$/.test(height.trim())
+  const heightValid = /^[1-9]\d{0,19}$/.test(height.trim()) && BigInt(height) <= 18_446_744_073_709_551_615n
 
   return (
     <div className="sim-layout">
@@ -188,8 +194,10 @@ export function FamilyResult({ check }: { check: FamilyCheck }) {
         <div><dt>Pays only</dt><dd><AddressLine value={review.recipient} label="recipient address" /></dd></div>
         <div><dt>Who can act at this block</dt><dd>{review.authority === review.owner ? 'The owner' : <span className="fm-who">Action key <AddressLine value={review.authority} label="action address" /></span>}</dd></div>
         {review.earliest_request_height && <div><dt>First block for a claim</dt><dd className="num">{blocks(review.earliest_request_height)}</dd></div>}
+        {review.last_request_height && <div><dt>Last block for a claim</dt><dd className="num">{blocks(review.last_request_height)}</dd></div>}
+        {review.scheduled_collection_height && !review.collect_from_height && review.earliest_request_height && <div><dt>First payout block if claimed</dt><dd className="num">{blocks(review.scheduled_collection_height)}</dd></div>}
         {review.collect_from_height && <div><dt>First block for a payout</dt><dd className="num">{blocks(review.collect_from_height)}</dd></div>}
-        <div><dt>Review time</dt><dd className="num">{share.record.terms.schedule.review_blocks} blocks</dd></div>
+        <div><dt>{review.last_request_height ? 'Minimum review time' : 'Review time'}</dt><dd className="num">{share.record.terms.schedule.review_blocks} blocks</dd></div>
         <div><dt>Amount written on the card</dt><dd className="num">{formatNoid(share.snapshot.amount_micronoid)} NOID</dd></div>
         <div><dt>Contract</dt><dd><AddressLine value={share.record.address} label="contract address" /></dd></div>
       </dl>

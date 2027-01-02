@@ -86,6 +86,25 @@ $pay = Join-Path $root 'pilot-payout-01'
 
 The default handover is 60 blocks after preparation. The inactivity delay is 75 blocks and review lasts 40 blocks. These are short test windows. Block times vary. Use `--handover-in`, `--idle-blocks`, `--review-blocks` and `--amount-micronoid` to change them at preparation. Leave at least 12 blocks before handover when funding. Recreate an expired **unfunded** plan in a new directory. Never recreate a plan to retry an uncertain payment.
 
+### Choose a schedule before funding
+
+For a pilot that must tolerate delayed inclusion, use a [fixed request window](CONTRACT.md#fixed-request-window). The owner can withdraw before handover. There is no check-in. The family must open a request before the window closes. A successful request fixes the earliest collection at the last request block plus the minimum review period. A missed window leaves the family action key responsible for returning the deposit with `cancel`.
+
+This command creates one unfunded example in a new directory. The two window options `--request-window-blocks` and `--idle-blocks` are mutually exclusive. Allow at least 12 blocks for each of the handover lead, request window and review.
+
+```powershell
+$fixed = Join-Path $root 'pilot-fixed-01'
+& $pilot prepare $fixed --family-port 19611 --recipient-index 3 --action-index 4 --handover-in 60 --request-window-blocks 72 --review-blocks 40
+& $pilot --port 19611 watch $fixed
+& $pilot status $fixed
+```
+
+The original rolling schedule supports check-ins and gives each included request a full review starting at inclusion. Its check-in, request and collection each depend on a single block. Use the fixed schedule when a predictable collection block matters more than owner check-ins.
+
+### Fund from one exact input
+
+Add `--exact-funding` to `prepare` when the wallet has an unspent output equal to the intended deposit plus the current one-input, one-output fee. The review requires one input, one output and zero change. For example, with a 194200 microNOID output and a fee of 5800, a deposit of 188400 uses the whole output. Core selects the input. This flag cannot identify a particular input when several have the same value. If the review fails, check the spendable amounts and fee. It never switches to a payment with change.
+
 Each address must exist in the designated local wallet. Omit `--family-port` to run a single-wallet exercise with distinct indices. A second port checks a separate wallet on this computer. The same physical computer remains a shared risk. Never share the owner's private key. The family action key alone can cancel after handover. The owner's check-in changes the request threshold, never the fixed handover. See the [contract rules](CONTRACT.md).
 
 ## Review and submit one transaction
@@ -147,7 +166,7 @@ Read `status FOLDER` on a synchronized node. A pending operation blocks new revi
 | `wait_for_finality` | The node sees the original input after a missed block. Wait for `blocks_until_retirement_check` to reach zero. |
 | `check_retire_expired` | Compare both nodes. Run `retire-expired FOLDER` only for the missed call. This command rechecks the chain, mempool and unspent input. It cannot send a transaction. |
 
-A check-in, request or collection commits to one inclusion height. A new block can arrive during review. If a call misses its height, both the fee and the principal stay in the original live input until a valid spend. Check the input and the receipt before you draw that conclusion. A zero countdown alone gives no permission to send. A new review after retirement requires a new interactive decision. Start it soon after a new block.
+For rolling notice, a check-in, request or collection commits to one inclusion height. A fixed request can be included through `last_call_height`. A fixed collection has no single target block. If a call misses its final block, the original input remains live until a valid spend. Check the input and the receipt before you draw that conclusion. A zero countdown alone gives no permission to send. A new review after retirement requires a new interactive decision. Start it soon after a new block.
 
 **Inclusion risk.** Miners can keep working on a block they prepared before the call arrived. A wallet can miss many consecutive attempts. A higher fee cannot guarantee a fresh block template. A review period counts from the included request. Once the request matures, the family must collect for the fixed recipient. The action key can return an unrequested deposit to the owner after handover with `cancel`. That close also works during review before maturity. A close has no successor, so it can remain valid in a later block. Never resend a pending close.
 

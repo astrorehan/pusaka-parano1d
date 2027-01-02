@@ -135,7 +135,7 @@ export function AppShell() {
                 <span className="icon-swap" data-on={dark || undefined} aria-hidden><Sun /></span>
               </button>
               <PhoneMenu key={`menu-${location.key}`} dark={dark} onToggleTheme={toggle} />
-              <ButtonLink to="/start" className="wallet-btn pill-fx">Start practice</ButtonLink>
+              <ButtonLink href="/demo/" className="wallet-btn pill-fx">Quick demo</ButtonLink>
             </div>
           </header>
         </div>

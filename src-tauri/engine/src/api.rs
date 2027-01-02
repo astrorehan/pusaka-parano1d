@@ -300,11 +300,14 @@ pub fn inspect(record: &Record, recipient: PublicAddress) -> Result<Value> {
     let native = record.verify()?;
     let [threshold, pending] =
         noid_tx::experimental_object::integer_program::unpack_state(native.state);
+    let window = record.terms.schedule.fixed_window()?;
     Ok(json!({
         "source":"public_terms","address":record.address,"terms":record.terms,
         "recipient_matches":true,"code_id":hex::encode(native.code_id()),
         "request_pending":pending==1,"threshold":threshold.to_string(),
-        "earliest_request_height":(pending==0).then(||threshold.max(native.deadline).to_string()),
+        "earliest_request_height":(pending==0 && (threshold==0 || window.is_none())).then(||threshold.max(native.deadline).to_string()),
+        "last_request_height":window.map(|(last,_)|last.to_string()),
+        "scheduled_collection_height":window.map(|(_,maturity)|maturity.to_string()),
         "collect_from_height":(pending==1).then(||threshold.to_string()),
         "reserve_micronoid":record.terms.schedule.reserve()?.to_string(),
         "action_key_can_cancel_during_review":true

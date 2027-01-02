@@ -4,7 +4,9 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check, Download, FileCheck2, Finger
 import { Logo } from '../components/Logo'
 import { useTheme } from '../lib/useTheme'
 import { REPO_URL } from '../lib/env'
-import { formatNoid } from '../pusaka'
+import { formatNoid, pusaka } from '../pusaka'
+import { AmountMismatch, replayEvidence, type Report, type Settlement } from './replay'
+import { version } from '../../package.json'
 import '../index.css'
 import './resources.css'
 
@@ -19,10 +21,8 @@ const tools = {
 }
 type Tool = keyof typeof tools
 type Asset = { platform: typeof platforms[number]; tool: Tool; file: string; bytes: number; sha256: string }
-type Event = { operation: string; fee_micronoid: string; payout_micronoid: string; retained_micronoid: string }
-type Report = { events: Event[]; fees_micronoid: string; wallet_debit_micronoid: string; returned_to_owner_micronoid: string; paid_to_recipient_micronoid: string }
 type Funding = { deposited_micronoid: string; funding_fee_micronoid: string; wallet_debit_micronoid: string }
-type EvidenceFile = { funding: Funding[] } | { cancel: Report; payout: Report }
+type EvidenceFile = { funding: Funding[] } | Settlement
 const steps: Record<string, string> = { fund: 'Owner funded the contract', check_in: 'Owner checked in', request: 'Family requested payment', cancel: 'Family canceled the claim', collect: 'Recipient received the payout', return_reserve: 'Reserve returned to owner' }
 
 function useFile<T>(path: string) {
@@ -52,7 +52,7 @@ function Downloads() {
       <div className="rs-toggle" role="group" aria-label="Operating system">{platforms.map(p =>
         <button key={p} type="button" aria-pressed={platform === p} onClick={() => setPlatform(p)}>{p}</button>)}</div>
     </div>
-    <p className="rs-note">64-bit builds · Unsigned pilot release. Check the SHA-256 digest before opening a file. Review the source before using real funds.</p>
+    <p className="rs-note">Release {version} · 64-bit builds · Unsigned pilot. Compare the SHA-256 digest with the <a href={guides + 'releases/' + version + '.json'}>checksums on GitHub <ArrowUpRight size={14}/></a> before opening a file. Review the source before using real funds.</p>
     {assets === null && <p role="status">The download list is unavailable. Use the build instructions below.</p>}
     <div className="rs-grid">{(Object.keys(tools) as Tool[]).filter(tool => platform === 'Windows' || tool !== 'desktop').map(tool => {
       const { title, text, icon: Icon, guide } = tools[tool]
@@ -92,6 +92,49 @@ function Ledger({ name, report }: { name: string; report: Report }) {
   </article>
 }
 
+function CheckAmounts({ report }: { report: Settlement }) {
+  const [state, setState] = useState<'idle' | 'checking' | 'match' | 'mismatch' | 'error'>('idle')
+  async function check() {
+    setState('checking')
+    try {
+      await replayEvidence(report, pusaka)
+      setState('match')
+    } catch (error) {
+      setState(error instanceof AmountMismatch ? 'mismatch' : 'error')
+    }
+  }
+  return <div className="rs-replay">
+    <button type="button" className="rs-primary" onClick={check} disabled={state === 'checking'}>
+      <FileCheck2 size={17} aria-hidden/>{state === 'checking' ? 'Checking…' : 'Check the amounts'}
+    </button>
+    <div className="rs-note">
+      <div role="status">
+        {state === 'match' && <strong>Both cases balance. The rules give the same payouts and zero remaining NOID. </strong>}
+        {state === 'mismatch' && <strong>These amounts do not match the contract rules. Check the original records. </strong>}
+        {state === 'error' && <strong>The local check could not run. Reload this page and try again. </strong>}
+      </div>
+      This browser runs both cases with practice addresses and example blocks. It cannot verify private receipts.
+    </div>
+  </div>
+}
+
+function Totals({ report }: { report: Settlement }) {
+  const prior = report.prior_returns
+  const fee = BigInt(prior?.fees_micronoid ?? 0) + BigInt(report.cancel.fees_micronoid) + BigInt(report.payout.fees_micronoid)
+  const returned = BigInt(report.cancel.returned_to_owner_micronoid) + BigInt(report.payout.returned_to_owner_micronoid)
+  return <div className="rs-totals">
+    <dl>{[
+      ['Paid to recipient', report.payout.paid_to_recipient_micronoid],
+      ['Returned to owner in the last two cases', returned.toString()],
+      ['Network fees across all cases', fee.toString()],
+    ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{formatNoid(value!)} <small>NOID</small></dd></div>)}</dl>
+    {prior && <p className="rs-note">Two earlier deposits closed before any request entered a block.
+      The owner received {formatNoid(prior.returned_to_owner_micronoid)} NOID back and used that amount for the two cases below.
+      Their earlier fees of {formatNoid(prior.fees_micronoid)} NOID are part of the fee total.</p>}
+    {prior && <CheckAmounts report={report}/>}
+  </div>
+}
+
 function Evidence() {
   const data = useFile<EvidenceFile>('/evidence/settlements.json')
   const settled = data && 'payout' in data
@@ -100,9 +143,9 @@ function Evidence() {
       <p className="rs-eyebrow">Parano1d mainnet · ABI 3</p>
       <h1>Where the NOID went.</h1>
       <p>{settled
-        ? 'The pilot used two deposits of 0.2 NOID each. One returned to the owner. The other paid a fixed recipient after the review period.'
+        ? 'One contract returned the deposit to the owner. The other paid the fixed recipient after review. Both deposits are closed.'
         : 'The pilot uses separate owner and family wallets. Each deposit has its own contract. You can try both outcomes in practice without sending money.'}</p>
-      <a className="rs-primary" href="/#/claim">Rehearse both outcomes <ArrowRight size={18}/></a>
+      <a className="rs-primary" href="/#/claim?notice=fixed">Rehearse both outcomes <ArrowRight size={18}/></a>
     </div>
     <section><div className="rs-section-title"><h2>{settled ? 'Settlement record' : 'Funding record'}</h2>
     {data && <a href="/evidence/settlements.json" download>Download JSON <Download size={16}/></a>}</div>
@@ -120,6 +163,7 @@ function Evidence() {
         </article>)}</div>
       </> : <>
         <p className="rs-note">Operator reports · All amounts in NOID. Each closing transaction had at least 18 confirmations when checked.</p>
+        <Totals report={data}/>
         <div className="rs-grid"><Ledger name="Cancellation" report={data.cancel}/><Ledger name="Payout" report={data.payout}/></div>
       </>}
     </section>
