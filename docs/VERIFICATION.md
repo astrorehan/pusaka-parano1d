@@ -58,7 +58,7 @@ Two vault tests check the Core file format, exclusive writes, role thresholds, f
 | Portability | Linux restored a Windows kit and rebuilt an identical family opening. Windows restored a Linux kit | Same machine, separate runtimes |
 | Active-chain client | HTTP fixtures exercised changing tips, pagination, reused slots, changed amounts, fee limits, previews and receipt results | Faults such as a fork are simulated |
 | Desktop | The Windows release restored a practice wallet. It read node health, fee estimates and a funded family card on both nodes | The desktop app cannot approve spending |
-| Browser | Headless Chromium completed recovery, an old record check, card replacement, recipient checks and both simulated claim paths at widths 390 and 1366 | Viewport tests on a single machine. No physical phone test |
+| Browser | Chromium, Firefox and WebKit completed the public demo, recovery, recipient checks, both simulated claim paths and download selection at widths 390 and 1366 | Headless tests on one computer. No physical phone test |
 
 The rolling exercise has six events. The fixed exercise has five events. In [fixed-window practice](https://pusaka.space/#/claim?notice=fixed), select **Run both cases**. The two deposits total 0.3768 NOID. The five calls pay 0.3446 in total and cost 0.0322 in fees. Adding 0.0116 for funding and 0.0296 for the earlier cases gives the full 0.0734 in network fees. The heights and addresses are examples.
 
@@ -93,6 +93,8 @@ npx playwright-core install chromium
 node scripts/check_site.mjs
 python scripts/test_release.py
 ```
+
+For additional coverage, install the other Playwright browsers with `npx playwright-core install firefox webkit`. Set `SITE_BROWSER` to `firefox` or `webkit` and run `node scripts/check_site.mjs` again. The default browser is Chromium. Set `SITE_WIDTHS` to `320,390,768,1024,1366` for the wider layout test. Set `SITE_MOTION` to `full` to test the desktop 3D scene or its still image fallback.
 
 On Windows, run `npm run desktop:build -- --ci` and `node scripts/check_desktop.mjs`. Add `--nodes` to inspect both running pilot nodes. Add `--card CASE_FOLDER` to check a confirmed live deposit and its exported `family-funded.png`. For a fixed-window case under review, add `--during-review`. This also requires the successor card `family-review.png`. The test checks that the first card is stale and that the successor matches on both profiles. After closure, replace `--during-review` with `--closed` to test the historical cards, including `family-reserve.png` for a completed payout. The test sends no transaction.
 
@@ -209,7 +211,9 @@ $env:SITE_DIR = '../site'
 node scripts/check_site.mjs
 ```
 
-The staging script checks every file name, archive and checksum. It rejects private fields and unbalanced payments. Review the output and the generated `downloads/manifest.json`. Publish the manifest in the source repository for that release. Deploy only the staged directory. Verify a deployed copy against the same directory and rerun the browser test with `SITE_ORIGIN` set to its HTTPS origin.
+The staging script checks every file name, archive and checksum. It rejects private fields and unbalanced payments. Review the output and the generated `downloads/manifest.json`. Store that manifest in the source repository at `docs/releases/VERSION.json` for a new version. Keep the original digest list for an existing release. Rebuilding the binaries or archives on another system can change their digests.
+
+Deploy only the staged directory. Check the deployment against the original release files. The verifier compares the manifest with the source repository, checks every public asset and refuses redirects. It retries interrupted downloads up to two times. Rerun the browser test with `SITE_ORIGIN` set to the HTTPS origin.
 
 ```powershell
 python scripts/verify_deployment.py https://pusaka.space ../site

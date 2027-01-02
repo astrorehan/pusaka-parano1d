@@ -1,12 +1,16 @@
 """Offline checks for the public report boundary. No files are published."""
 import json
 from pathlib import Path
+import shutil
 from subprocess import CompletedProcess
+import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from settlements import funding, prior_returns, read_case, summarize
-from stage_site import STATIC, check_report
+from stage_site import ROOT, STATIC, check_report
+from verify_deployment import fetch_digest, release_list, verify
 
 
 def fixture(payout):
@@ -30,6 +34,37 @@ def fixture(payout):
 
 
 class PublicRelease(unittest.TestCase):
+    @patch("verify_deployment.build_opener")
+    def test_get_retries_are_bounded_and_never_follow_redirects(self, opener):
+        url = "https://site.example/demo/"
+        get = opener.return_value.open
+        get.side_effect = [URLError(ConnectionResetError()), TimeoutError(), ConnectionResetError()]
+        with self.assertRaises(ConnectionResetError):
+            fetch_digest(url, "text/html")
+        self.assertEqual(get.call_count, 3)
+        get.reset_mock()
+        get.side_effect = HTTPError(url, 302, "Found", {}, None)
+        with self.assertRaises(HTTPError):
+            fetch_digest(url, "text/html")
+        self.assertEqual(get.call_count, 1)
+
+    def test_deployment_checks_local_inputs_before_any_download(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "downloads").mkdir()
+            dest = folder / "downloads/manifest.json"
+            version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+            shutil.copyfile(ROOT / "docs/releases" / (version + ".json"), dest)
+            manifest = release_list(folder)
+            self.assertEqual(len(manifest), 7)
+            for origin in ("http://localhost", "https://user@site.example", "https://site.example/?extra"):
+                with self.assertRaises(ValueError):
+                    verify(origin, folder)
+            manifest[0]["file"] = "../private"
+            dest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="ascii", newline="\n")
+            with self.assertRaises(ValueError):
+                release_list(folder)
+
     @patch("settlements.subprocess.run")
     def test_retry_only_a_changed_tip_on_read_commands(self, run):
         args = (Path("pilot"), "19611", "report", Path("private"))

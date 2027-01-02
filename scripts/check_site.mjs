@@ -1,11 +1,16 @@
 // Exercise the built site without a server or a wallet. Route local assets
 // in memory. Set SITE_ORIGIN to repeat the same checks on a deployed site.
+// SITE_BROWSER accepts chromium, firefox or webkit from playwright-core.
+// SITE_WIDTHS accepts a list such as 320,390,768,1024,1366.
+// Set SITE_MOTION=full to exercise the optional desktop 3D scene.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 
-const { chromium } = createRequire(import.meta.url)('playwright-core')
+const engine = process.env.SITE_BROWSER ?? 'chromium'
+assert.ok(['chromium', 'webkit', 'firefox'].includes(engine))
+const browserType = createRequire(import.meta.url)('playwright-core')[engine]
 const dist = resolve(process.env.SITE_DIR ?? 'dist')
 const config = JSON.parse(readFileSync('vercel.json', 'utf8'))
 const headers = Object.fromEntries(config.headers[0].headers.map(({key,value}) => [key,value]))
@@ -13,13 +18,13 @@ const origin = process.env.SITE_ORIGIN ?? 'https://pusaka.test'
 const widths = (process.env.SITE_WIDTHS ?? '1366,390').split(',').map(Number)
 assert.ok(widths.every(w => Number.isInteger(w) && w >= 320 && w <= 3840))
 const fullMotion = process.env.SITE_MOTION === 'full'
-const browser = await chromium.launch({ headless: true })
+const browser = await browserType.launch({ headless: true })
 const errors = new Set()
 async function check(width) {
   const context = await browser.newContext({ viewport: { width, height: 880 },
     colorScheme: width < 500 ? 'dark' : 'light', reducedMotion: fullMotion ? 'no-preference' : 'reduce', serviceWorkers: 'block' })
   const page = await context.newPage()
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(process.env.SITE_ORIGIN ? 30000 : 15000)
   page.on('pageerror', error => errors.add(error.name + ': ' + error.message.slice(0, 90)))
   page.on('console', msg => {
     if (/content security policy|blocked by csp/i.test(msg.text())) errors.add('Content security policy violation')
@@ -178,11 +183,16 @@ async function check(width) {
     for (const value of ['0.1768', '0.1136', '0.0542']) await seen(value + ' NOID paid')
     await size('pilot-replay')
     await go('/downloads/')
-    await click('Linux')
     if (process.env.SITE_ORIGIN || existsSync(resolve(dist, 'downloads/manifest.json'))) {
+      // A late font swap can move the platform control under the pointer.
+      await page.evaluate(() => document.fonts.ready.then(() => null))
+      await page.locator('.rs-actions a[download]').first().waitFor()
+      await click('Linux')
+      await page.locator('.rs-toggle [aria-pressed="true"]').filter({ hasText: 'Linux' }).waitFor()
       await seen('TAR.GZ')
       assert.equal(await page.locator('.rs-primary[download]').count(), 3)
       await click('Windows')
+      await page.locator('.rs-toggle [aria-pressed="true"]').filter({ hasText: 'Windows' }).waitFor()
       await seen('ZIP')
       assert.equal(await page.locator('.rs-primary[download]').count(), 4)
       await page.locator('summary').first().click()
@@ -193,7 +203,7 @@ async function check(width) {
       assert.equal(await page.locator('details[open] code').first().innerText(), desktop.sha256)
       const link = await page.getByRole('link', { name: /checksums on GitHub/ }).getAttribute('href')
       assert.equal(link, 'https://github.com/astrorehan/pusaka-parano1d/blob/main/docs/releases/' + version + '.json')
-    }
+    } else await click('Linux')
     await size('downloads')
     const keys = await page.evaluate(() => {
       const positions = JSON.parse(sessionStorage.getItem('react-router-scroll-positions') ?? '{}')
